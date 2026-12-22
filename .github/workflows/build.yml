@@ -22,6 +22,9 @@ jobs:
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      - name: Zainstaluj, uruchom i odinstaluj
+        shell: pwsh
+        run: ./tests/windows-install.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: Launchpad-Studio-Windows

@@ -453,4 +453,6 @@ export const DICT: Record<string, readonly [pl: string, de: string, fr: string, 
   'Pads filled with slices: {0}': ['Pady wypełnione kawałkami: {0}', 'Mit Teilen belegte Pads: {0}', 'Pads remplis : {0}', '切り分けたパッド: {0}'],
   'UniPad shows buttons for 8 pages only': ['UniPad pokazuje przyciski tylko dla 8 stron', 'UniPad zeigt nur Tasten für 8 Seiten', 'UniPad n\'affiche des boutons que pour 8 pages', 'UniPad のボタンは 8 ページ分だけです'],
   'No free pad for the backing, so it was left out': ['Brak wolnego pada na podkład, więc go pominięto', 'Kein freies Pad für die Begleitung, sie wurde weggelassen', 'Aucun pad libre pour l\'accompagnement, il a été omis', '伴奏用の空きパッドがないため省きました'],
+  'About': ['O programie', 'Über das Programm', 'À propos', 'このアプリについて'],
+  'All versions and what changed': ['Wszystkie wersje i zmiany', 'Alle Versionen und Änderungen', 'Toutes les versions et leurs changements', 'すべてのバージョンと変更点'],
 };

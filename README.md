@@ -10,6 +10,9 @@ Projekt wyrósł z [temamagic/launchpad](https://github.com/temamagic/launchpad)
 **Aplikacja Windows:** pobierz `Launchpad-Studio-Windows` z ostatniego udanego przebiegu w zakładce *Actions*.
 W środku jest instalator i wersja przenośna. Pliki nie są podpisane, więc Windows może wyświetlić ostrzeżenie.
 
+Program z instalatora odinstalujesz w Windows: *Ustawienia → Aplikacje → Zainstalowane aplikacje → Launchpad Studio*.
+Twoje utwory zostają na dysku, więc wrócą po ponownej instalacji. Wersję przenośną wystarczy usunąć.
+
 **Ze źródeł** (Node.js 22+):
 
 ```
@@ -63,6 +66,19 @@ Trzaski oznaczają, że trzeba zwiększyć bufor lub zapas.
 - Launchpad Pro i Pro MK3: siatka 8×8, górny rząd i prawa kolumna (niesprawdzone na sprzęcie)
 - dowolna klawiatura MIDI
 
+## Wersje i aktualizacje
+
+Numer wersji jest w jednym miejscu, w `package.json`. Pokazują go ekran startowy i *Ustawienia → O programie*.
+Wersje `0.x` są testowe, `1.0.0` będzie pierwszą sprawdzoną na sprzęcie. Nowa wersja:
+
+1. Opisz zmiany na górze `CHANGELOG.md` pod nagłówkiem `## Unreleased`.
+2. `npm version patch` (poprawki, 0.9.0 → 0.9.1) albo `npm version minor` (nowe funkcje, 0.9.0 → 0.10.0).
+   Polecenie uruchamia testy, wpisuje numer i datę do `CHANGELOG.md` i tworzy commit oraz tag.
+3. Opublikuj wydanie na GitHubie z tagiem `vX.Y.Z` i wszystkimi plikami z przebiegu *Actions*: `Setup`, `Portable`, `latest.yml` i `*.blockmap`.
+
+Program sprawdza wydania przy starcie i po kliknięciu *Ustawienia → Sprawdź aktualizacje*. Wersja z instalatora aktualizuje się sama
+po potwierdzeniu, przenośna otwiera stronę pobierania. Bez wyższego numeru wersji i pliku `latest.yml` aktualizacja się nie pojawi.
+
 ## Budowa
 
 - `src/engine`: silnik dźwięku bez zależności od przeglądarki. Ten sam kod działa w AudioWorklet i w procesie ASIO (`electron/engine-host.ts`).
@@ -73,5 +89,7 @@ Trzaski oznaczają, że trzeba zwiększyć bufor lub zapas.
 
 - `src/core/analyze.ts`, `autosong.ts`: tempo i cięcie nagrań; `render.ts`: eksport dźwięku bez grania na żywo
 - `build/icon.png`: ikona programu, wyrenderowana z `public/icon.svg`
+- `index.html`: ekran startowy, zdejmuje go `src/main.ts`
+- `tests/windows-install.ps1`: próba instalacji, uruchomienia i odinstalowania na Windowsie w GitHub Actions
 
-Testy: `npm test`, typy: `npm run check`. Licencja: GPLv3.
+Testy: `npm test`, typy: `npm run check`. Licencja: GPLv3. Logo i nazwa [Binary Drift Interactive](https://binarydrift.org/) (`public/binarydrift.webp`) należą do studia i nie są objęte tą licencją.

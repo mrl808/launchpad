@@ -21,6 +21,8 @@ Opis funkcji i budowy kodu: `README.md`.
 - Studio: import MP3/WAV z automatycznym cięciem i trudnością, trudność MIDI, malowanie świateł, oś czasu, dogrywanie,
   układanie wzorów, eksport MP3/WAV/UniPack, cięcie sampli, dopasowanie tempa, głośność kroku, nagrywanie z wejścia ASIO,
   nauka fragmentami z oceną równości i historią, gry i pokazy, Launchpad Pro, klawiatura MIDI, ikona, aktualizacje.
+- Ekran startowy, „O programie” z logo Binary Drift Interactive (z repozytorium `mrl808/binarydriftwebsite`), numerowanie wersji (README, „Wersje i aktualizacje”).
+- GitHub Actions instaluje, uruchamia i odinstalowuje program na Windowsie (`tests/windows-install.ps1`), bez Launchpada i ASIO.
 - GitHub Actions buduje pliki `.exe`. Udany przebieg ze „Studiem” z commita `caa6fd4`:
   https://github.com/mrl808/launchpad/actions/runs/51046750213
 

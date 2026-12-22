@@ -50,7 +50,7 @@
     <dl>{#each keys as [k, what]}<dt>{#each k as x}<kbd>{x}</kbd>{/each}</dt><dd>{what}</dd>{/each}</dl>
     {#if app.update}
       <h3 class="divided">{t('Updates')}</h3>
-      <p role="status">{t('Version {0}', app.update.version)}. {({ idle: '', checking: t('Checking…'), none: t('You have the latest version.'), available: t('Version {0} is available.', app.update.next ?? ''), loading: t('Downloading… {0}%', app.update.done ?? 0), ready: t('Ready to install.'), error: t('Could not check for updates.') })[app.update.state]}</p>
+      <p role="status">{({ idle: t('Version {0}', app.update.version), checking: t('Checking…'), none: t('You have the latest version.'), available: t('Version {0} is available.', app.update.next ?? ''), loading: t('Downloading… {0}%', app.update.done ?? 0), ready: t('Ready to install.'), error: t('Could not check for updates.') })[app.update.state]}</p>
       <div class="row">
         {#if app.update.state === 'available'}<button class="go" onclick={() => app.installUpdate()}>{app.update.portable ? t('Open the download page') : t('Download and install')}</button>
         {:else if app.update.state === 'ready'}<button class="go" onclick={() => app.installUpdate()}>{t('Restart and install')}</button>
@@ -58,6 +58,10 @@
       </div>
       <label class="row"><input type="checkbox" role="switch" bind:checked={app.settings.updates} onchange={() => app.saveSettings()} /> {t('Check when the program starts')}</label>
     {/if}
+    <h3 class="divided">{t('About')}</h3>
+    <div class="about"><img src="./icon.svg" alt="" /><div><b>Launchpad Studio</b><span class="muted">{t('Version {0}', __VERSION__)}</span></div></div>
+    <div class="about"><img src="./binarydrift.webp" alt="" /><div><b>Binary Drift Interactive</b><a href="https://binarydrift.org/" target="_blank" rel="noopener">binarydrift.org</a></div></div>
+    <p><a href="https://github.com/mrl808/launchpad/releases" target="_blank" rel="noopener">{t('All versions and what changed')}</a></p>
   </div>
 </dialog>
 <style>
@@ -65,5 +69,7 @@
   dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; align-items: center; }
   dt { display: flex; gap: 4px; } dd { margin: 0; color: var(--muted); }
   kbd { font: inherit; font-size: 12px; background: var(--raised); border: 1px solid var(--edge); border-radius: 5px; padding: 1px 7px; }
+  .about { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; } .about img { width: 44px; height: 44px; border-radius: 9px; } .about div { display: grid; gap: 2px; }
+  a { color: inherit; }
   dialog { width: min(520px, 94vw); }
 </style>

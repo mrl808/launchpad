@@ -1,3 +1,16 @@
+# Changelog
+
+## 0.9.0 (2026-12-22)
+
+First test release of Launchpad Studio.
+
+- Play, loop, sequence and record on a Launchpad, with ASIO output on Windows
+- Import UniPack, MIDI and MP3/WAV, with automatic cutting, lights and difficulty
+- Practice mode, light painting, timeline, games, MP3/WAV/UniPack export
+- English, Polish, German, French and Japanese
+- Start screen, program information and updates in the settings
+
+The entries below come from the original project.
 
 <a name="0.2.0"></a>
 ## [0.2.0](https://gitlab.com/temamagic/launchpad/compare/v0.1.0...0.2.0)

@@ -57,12 +57,13 @@ void app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((_w, p) => allowed.has(p));
 
   const win = new BrowserWindow({
-    width: 1360, height: 900, minWidth: 900, minHeight: 640, backgroundColor: '#111315', autoHideMenuBar: true,
+    show: false, width: 1360, height: 900, minWidth: 900, minHeight: 640, backgroundColor: '#111315', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
   });
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) void shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   app.on('second-instance', () => { if (win.isMinimized()) win.restore(); win.focus(); });
+  win.once('ready-to-show', () => win.show()); // od razu z ekranem startowym, bez pustego okna
   void win.loadURL('app://launchpad/index.html');
 });
 app.on('window-all-closed', () => app.quit());

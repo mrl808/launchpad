@@ -1,3 +1,21 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Launchpad Studio</title><link rel="icon" href="./icon.svg" type="image/svg+xml"></head>
-<body><div id="app"></div><script type="module" src="/src/main.ts"></script></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Launchpad Studio</title><link rel="icon" href="./icon.svg" type="image/svg+xml">
+<!-- Ekran startowy jest tutaj, a nie w Svelte, żeby pojawił się przed wczytaniem programu. Zdejmuje go src/main.ts. -->
+<style>
+  body { margin: 0; background: #111315; }
+  #splash { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-rows: 1fr auto; justify-items: center; background: #111315; color: #f2f4f6; font-family: "Segoe UI", system-ui, sans-serif; transition: opacity .25s; }
+  #splash.gone { opacity: 0; pointer-events: none; }
+  #splash .name { align-self: center; text-align: center; }
+  #splash svg { width: min(200px, 40vh); height: auto; }
+  #splash b { display: block; margin-top: 20px; font-size: 32px; font-weight: 600; }
+  #splash small { display: block; margin-top: 6px; font-size: 14px; color: #a3abb5; }
+  #splash .maker { display: flex; align-items: center; gap: 12px; margin-bottom: 40px; font-size: 16px; }
+  #splash .maker img { width: 48px; height: 48px; border-radius: 10px; }
+  #splash rect[width="72"] { animation: pad .4s ease-out backwards; }
+  #splash rect[fill="#ffb52e"] { animation-delay: .15s; }
+  #splash rect[fill="#ff4b3e"] { animation-delay: .35s; }
+  @keyframes pad { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #splash, #splash rect[width="72"] { animation: none; transition: none; } }
+</style></head>
+<body><div id="splash" aria-hidden="true"><div class="name">%ICON%<b>Launchpad Studio</b><small>%VERSION%</small></div><div class="maker"><img src="./binarydrift.webp" alt="">Binary Drift Interactive</div></div>
+<div id="app"></div><script type="module" src="/src/main.ts"></script></body></html>

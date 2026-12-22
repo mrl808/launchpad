@@ -3,6 +3,8 @@
   "productName": "Launchpad Studio",
   "version": "0.9.0",
   "description": "Granie, pętle, sekwencer i utwory na Novation Launchpad",
+  "author": "Binary Drift Interactive",
+  "homepage": "https://binarydrift.org/",
   "license": "GPL-3.0-only",
   "private": true,
   "main": "dist-electron/main.cjs",
@@ -14,6 +16,8 @@
     "test": "vitest run",
     "build:electron": "vite build && node electron/build.mjs",
     "app": "npm run build:electron && electron .",
+    "preversion": "npm test && npm run check",
+    "version": "node tools/changelog.mjs && git add CHANGELOG.md",
     "dist": "npm run build:electron && electron-builder --win --publish never"
   },
   "build": {
@@ -36,6 +40,7 @@
       "**/node_modules/audify/**"
     ],
     "win": {
+      "icon": "build/icon.png",
       "target": [
         "nsis",
         "portable"
@@ -44,6 +49,9 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
+      "uninstallDisplayName": "Launchpad Studio",
+      "shortcutName": "Launchpad Studio",
+      "deleteAppDataOnUninstall": false,
       "artifactName": "Launchpad-Studio-Setup-${version}.exe"
     },
     "portable": {
