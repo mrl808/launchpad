@@ -1,6 +1,6 @@
 # Status projektu (22.12.2026)
 
-Na `master` jest wydana wersja 0.9.1 (Windows, Linux, Mac). Na gałęzi `claude/nice-goodall-dnajn1`: osobny wątek dla eksportu i analizy nagrań.
+Na `master` jest wersja 0.9.2 (Windows, Linux, Mac): 0.9.1 oraz osobny wątek dla eksportu i analizy nagrań.
 Opis funkcji i budowy kodu: `README.md`.
 
 ## Ustalenia z użytkownikiem
@@ -36,10 +36,10 @@ Opis funkcji i budowy kodu: `README.md`.
 
 ## Do zrobienia
 
-1. **Następne wydanie** (wątek obliczeń) tylko na prośbę użytkownika:
+1. **Wydanie 0.9.2** użytkownik zlecił 22.12.2026; sprawdź, czy jest w Releases. Kolejne tylko na jego prośbę:
    `npm version patch --no-git-tag-version`, scalenie do `master`, workflow `build.yml` z `publish=true` (uruchomienie z sesji działa).
    Wersja 1.0.0 dopiero po udanych testach z punktów 2 i 3.
-2. **Test na prawdziwym sprzęcie**, najlepiej przed wydaniem:
+2. **Test na prawdziwym sprzęcie**. Użytkownik podłączył Launchpada 22.12.2026 i dostał listę kroków; wyników jeszcze nie ma:
    - czy program uruchamia się na Windowsie i wykrywa Launchpada,
    - czy przyciski i kolory zgadzają się z ekranem, w tym górny rząd i prawy przycisk G,
    - czy miganie działa,

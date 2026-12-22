@@ -10,7 +10,7 @@ function song() {
 }
 (async () => {
   const br = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
-  const pg = await br.newPage({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2 });
+  const ctx = await br.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2 }), pg = await ctx.newPage();
   pg.setDefaultTimeout(8000); const errs = []; pg.on('pageerror', (e) => errs.push(e.stack)); pg.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
   await pg.addInitScript({ path: path.join(__dirname, 'mock-midi.js') }); await pg.addInitScript(() => localStorage.setItem('lang', 'pl'));
   await pg.goto('http://localhost:4173/'); await pg.waitForTimeout(900);
@@ -74,6 +74,10 @@ function song() {
   const save = async (name, file) => { await btn('Zapisz do pliku').click(); await wait(150); if (name === 'MP3') await shot('export'); const d = pg.waitForEvent('download', { timeout: 60000 }), t = Date.now(); await pg.locator('dialog[open]').getByRole('button', { name }).click(); const x = await d; console.log(x.suggestedFilename(), Date.now() - t, 'ms'); assert(x.suggestedFilename().endsWith(file)); await wait(300); assert(!(await pg.locator('dialog[open]').count())); return fs.readFileSync(await x.path()); };
   assert((await save('MP3', '.mp3')).length > 100000); const stuck = await pg.evaluate(() => window.__stuck); console.log('zacięcia przy eksporcie', Math.round(stuck), 'ms'); assert(stuck < 450, 'eksport zacina okno');
   const w = await save('WAV', '.wav'); let mx = 0; for (let i = 44; i < w.length; i += 2) mx = Math.max(mx, Math.abs(w.readInt16LE(i))); assert(mx > 5000);
+  // zapis kliknięty, zanim nagranie się wczyta, czeka na nie zamiast zapisać ciszę
+  { const q = await ctx.newPage(); await q.addInitScript(() => { localStorage.setItem('lang', 'pl'); const d = BaseAudioContext.prototype.decodeAudioData; BaseAudioContext.prototype.decodeAudioData = async function (...a) { await new Promise((r) => setTimeout(r, 2500)); return d.apply(this, a); }; });
+    await q.goto('http://localhost:4173/'); await q.locator('#splash').waitFor({ state: 'detached' }); await q.getByRole('button', { name: 'Zapisz do pliku', exact: true }).click(); assert(await q.getByText('Wczytuję dźwięki…').count(), 'nagranie wczytało się za szybko na tę próbę');
+    const d = q.waitForEvent('download'); await q.locator('dialog[open]').getByRole('button', { name: 'WAV' }).click(); assert.equal(fs.statSync(await (await d).path()).size, w.length, 'zapis nie poczekał na nagranie'); await q.close(); }
   const u = unzipSync(await save('UniPack', '.zip')); console.log('unipack', Object.keys(u).length, strFromU8(u.info).split('\r\n').join(' ')); assert(u.keySound && u.autoPlay && Object.keys(u).some((k) => k.startsWith('keyLED/1 1 1'))); fs.writeFileSync(OUT + '/export.zip', Buffer.from(require('fflate').zipSync(u)));
   await pg.locator('input[type=file][accept*=".mp3"]').setInputFiles(OUT + '/export.zip'); await wait(1200); assert.match(await pg.locator('.toasts').innerText(), /Dodano/);
 

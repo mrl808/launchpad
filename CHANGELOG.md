@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.9.2 (2026-12-22)
 
 - Saving to MP3, WAV and UniPack and analysing recordings no longer slow down the window
 - Cancel stops an export at once
+- Fixed a silent or incomplete file when saving right after opening a song
 - The Apple Silicon version has now been started and tested on a Mac
 
 ## 0.9.1 (2026-12-22)

@@ -245,7 +245,14 @@ class App {
     const a = await this.decoder.decodeAudioData(b.slice().buffer as ArrayBuffer);
     return { l: a.getChannelData(0), r: a.numberOfChannels > 1 ? a.getChannelData(1) : null, rate: a.sampleRate };
   }
-  private async loadSamples(p: Project): Promise<void> {
+  private loading: Promise<void> = Promise.resolve();
+  private loadSamples(p: Project): Promise<void> { return (this.loading = this.readSamples(p)); }
+  /** Czeka, aż wszystkie dźwięki otwartego utworu będą w pamięci. */
+  private async loaded(): Promise<void> {
+    for (let w: Promise<void> | null = null; w !== this.loading;) { w = this.loading; await w; }
+    this.syncTempo();
+  }
+  private async readSamples(p: Project): Promise<void> {
     const mine = ++this.loadId;
     const ids = new Set<string>(Object.keys(p.samples));
     for (const pad of Object.values(p.pads)) for (const s of pad.sounds) if (s.kind === 'sample') ids.add(s.id);
@@ -416,11 +423,13 @@ class App {
   cancelExport(): void { this.cancelled = true; this.job?.stop(); }
   async exportAs(kind: ExportKind): Promise<void> {
     if (this.exporting) return;
-    const p = structuredClone($state.snapshot(this.project)) as Project, title = tn(p.title);
     const progress = (done: number) => { if (this.cancelled) throw new Error('Cancelled'); this.exporting = { kind, done }; };
     this.cancelled = false; progress(0);
     const job = (this.job = new Background());
     try {
+      // bez tego plik zapisany tuż po otwarciu utworu byłby niemy
+      await this.loaded(); progress(0);
+      const p = structuredClone($state.snapshot(this.project)) as Project, title = tn(p.title);
       if (kind === 'lpad') {
         const m = new Map<string, Uint8Array>();
         for (const id of Object.keys(p.samples)) { const b = await store.sample(id); if (b) m.set(id, b); }
