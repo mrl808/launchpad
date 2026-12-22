@@ -22,6 +22,8 @@ Opis funkcji i budowy kodu: `README.md`.
   układanie wzorów, eksport MP3/WAV/UniPack, cięcie sampli, dopasowanie tempa, głośność kroku, nagrywanie z wejścia ASIO,
   nauka fragmentami z oceną równości i historią, gry i pokazy, Launchpad Pro, klawiatura MIDI, ikona, aktualizacje.
 - Ekran startowy, „O programie” z logo Binary Drift Interactive (z repozytorium `mrl808/binarydriftwebsite`), numerowanie wersji (README, „Wersje i aktualizacje”).
+- Pytanie o aktualizację przy starcie, wybór karty (Windows/WASAPI/ASIO), test dźwięku i Launchpada, ponowne łączenie,
+  skórki i rozmiar padów, pełny ekran z wielodotykiem, klawiatura na całej siatce (`src/core/keyboard.svelte.ts`).
 - GitHub Actions instaluje, uruchamia i odinstalowuje program na Windowsie (`tests/windows-install.ps1`), bez Launchpada i ASIO.
 - GitHub Actions buduje pliki `.exe`. Udany przebieg ze „Studiem” z commita `caa6fd4`:
   https://github.com/mrl808/launchpad/actions/runs/51046750213
@@ -36,6 +38,7 @@ Opis funkcji i budowy kodu: `README.md`.
    - czy program uruchamia się na Windowsie i wykrywa Launchpada,
    - czy przyciski i kolory zgadzają się z ekranem, w tym górny rząd i prawy przycisk G,
    - czy miganie działa,
+   - co pokazuje *Ustawienia → Sprawdź Launchpada* (najszybszy test diod i przycisków),
    - czy ASIO gra i przy jakim buforze nie trzeszczy,
    - czy działa nagrywanie z wejścia ASIO, klawiatura MIDI i malowanie świateł z Launchpada,
    - czy program znajduje i instaluje aktualizację (dopiero przy drugim wydaniu).
@@ -80,5 +83,7 @@ npx vite preview --port 4173   # w osobnym terminalu, potem:
 node tests/e2e/app.cjs         # cały scenariusz z udawanym Launchpadem (wymaga playwright)
 node tests/e2e/take.cjs        # nagranie i odtworzenie utworu, klawiatura, zmiana języka
 node tests/e2e/studio.cjs      # MP3/WAV, nauka, oś czasu, światła, eksport, gry; argument: katalog na zrzuty
+node tests/e2e/settings.cjs    # karta dźwiękowa, testy, ponowne łączenie; argument: katalog na zrzuty
+node tests/e2e/pads.cjs        # skórki, rozmiar, pełny ekran, dotyk, klawiatura; argument: katalog na zrzuty
 node tests/e2e/update.cjs      # pytanie o aktualizację przy starcie, z udawanym Electronem
 ```

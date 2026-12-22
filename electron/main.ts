@@ -52,7 +52,7 @@ void app.whenReady().then(() => {
     if (!file.startsWith(root + path.sep)) return new Response(null, { status: 403 });
     return net.fetch(pathToFileURL(file).toString());
   });
-  const allowed = new Set(['midi', 'midiSysex', 'media']);
+  const allowed = new Set(['midi', 'midiSysex', 'media', 'fullscreen']);
   session.defaultSession.setPermissionRequestHandler((_w, p, cb) => cb(allowed.has(p)));
   session.defaultSession.setPermissionCheckHandler((_w, p) => allowed.has(p));
 

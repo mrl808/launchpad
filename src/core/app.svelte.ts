@@ -170,6 +170,7 @@ class App {
     const o = this.settings.output;
     if (o.api !== 'web' && this.engine.hasNative) await this.setOutput(o.api, o.name);
     else await this.setOutput('web', '');
+    this.fx.volume = this.settings.volume;
     this.engine.post({ t: 'fx', fx: $state.snapshot(this.fx) });
     void this.initMidi();
     this.initUpdates();
@@ -204,17 +205,34 @@ class App {
       if (api !== 'web') await this.setOutput('web', '');
     }
   }
-  async scanAudio(): Promise<void> {
+  /** Wybór rodzaju wyjścia: szuka kart, jeśli trzeba, i od razu otwiera pierwszą pasującą. */
+  async setSoundSystem(api: 'web' | 'asio' | 'wasapi'): Promise<void> {
+    if (api === 'web') return this.setOutput('web', '');
+    if (!this.audioDevices.some((d) => d.api === api)) await this.scanAudio(true);
+    const d = this.audioDevices.find((x) => x.api === api);
+    if (d) await this.setOutput(api, d.name);
+    else this.say(api === 'asio' ? t('No ASIO driver found. Install your sound card\'s driver or ASIO4ALL.') : t('No sound card found'), true);
+  }
+  /** Trzy dźwięki po kolei; na zmianę z lewej, z prawej i ze środka. */
+  testSound(): void {
+    this.gesture();
+    const now = this.engine.now() + 0.05;
+    [[60, -1], [64, 1], [67, 0]].forEach(([note, pan], i) => this.trigger(`test${i}`, { kind: 'synth', inst: 'bell', note }, { ...newPad(), pan, channel: 7, volume: 0.9 }, 1, now + i * 0.45));
+  }
+  async scanAudio(quiet = false): Promise<void> {
     try {
       // Skanowanie zwalnia sterownik, więc potem otwieramy go ponownie.
       this.audioDevices = await this.engine.devices();
       const o = this.settings.output;
       if (o.api !== 'web') await this.setOutput(o.api, o.name);
-      if (!this.audioDevices.some((d) => d.api === 'asio')) this.say(t('No ASIO driver found. Install your sound card\'s driver or ASIO4ALL.'), true);
+      if (!quiet && !this.audioDevices.some((d) => d.api === 'asio')) this.say(t('No ASIO driver found. Install your sound card\'s driver or ASIO4ALL.'), true);
     } catch (e) { this.say(message(e), true); }
   }
   saveSettings(): void { store.saveSettings($state.snapshot(this.settings)); }
-  setFx(p: Partial<Fx>): void { Object.assign(this.fx, p); this.engine.post({ t: 'fx', fx: $state.snapshot(this.fx) }); }
+  setFx(p: Partial<Fx>): void {
+    if (p.volume !== undefined) { this.settings.volume = p.volume; this.saveSettings(); }
+    Object.assign(this.fx, p); this.engine.post({ t: 'fx', fx: $state.snapshot(this.fx) });
+  }
   pushChannels(): void {
     this.project.channels.forEach((c, i) => this.engine.post({ t: 'channel', i, gain: c.mute ? 0 : c.volume, delay: c.delay, reverb: c.reverb }));
   }
@@ -1072,6 +1090,7 @@ class App {
   private render(): void {
     const f = this.frame, now = this.engine.now();
     f.fill(0);
+    if (this.padTest) { this.drawTest(f); this.sendFrame(); return; }
     // pokaz po minucie bezczynności, a naciśnięcie czegokolwiek go kończy
     const idle = this.settings.idle !== 'none' && !this.playing && !this.running && !this.take && !this.painting && performance.now() - this.lastTouch > 60000;
     const show = this.show ?? (idle ? this.settings.idle : 'none');
@@ -1190,6 +1209,7 @@ class App {
       for (const i of [...this.heldPads.keys(), ...this.heldNotes.keys()]) this.release(i);
       if (input) input.onmidimessage = (e) => {
         const m = e.data && this.device?.input(e.data);
+        if (m && this.padTest) { if (m.on) this.padTest = new Set(this.padTest).add(m.cell); return; }
         if (m) { this.gesture(); if (m.on) this.press(m.cell); else this.release(m.cell); }
       };
     }
@@ -1205,6 +1225,35 @@ class App {
     this.deviceName = this.out && this.input ? this.device!.model : '';
     this.deviceRgb = !!this.deviceName && this.device!.rgb;
     this.midiStatus = this.deviceName || 'Launchpad not connected';
+    if (this.deviceName) Promise.all([out!.open?.(), input!.open?.()]).catch(() => {
+      if (this.out !== out || this.input !== input) return;
+      this.deviceName = ''; this.midiStatus = 'Another program is using the Launchpad';
+    });
+  }
+  /** Czy warto pokazać przycisk ponownego łączenia. */
+  get lostDevice(): boolean { return !this.deviceName && !['Looking for a Launchpad…', 'This browser does not support MIDI. Use Chrome, Edge or the app.'].includes(this.midiStatus); }
+  /** Zapomina urządzenie i szuka go od nowa, na wypadek gdyby system nie zgłosił podłączenia. */
+  async reconnect(): Promise<void> {
+    this.padTest = null;
+    if (this.input) this.input.onmidimessage = null;
+    if (this.midi) {
+      this.midi.onstatechange = null;
+      await Promise.all([this.input?.close?.(), this.out?.close?.()]).catch(() => {});
+    }
+    for (const i of [...this.heldPads.keys(), ...this.heldNotes.keys()]) this.release(i);
+    this.midi = null; this.input = null; this.out = null; this.device = null; this.deviceName = ''; this.midiStatus = 'Looking for a Launchpad…';
+    await this.initMidi();
+    if (this.deviceName) this.say(t('Connected: {0}', this.deviceName));
+    else this.say(t('Launchpad not found. Check the cable, try another USB port and close other programs that use it.'), true);
+  }
+  /** Test Launchpada: odebrane pola albo null, gdy test nie trwa. Naciśnięcia nie grają. */
+  padTest = $state.raw<Set<number> | null>(null);
+  private testFrom = 0;
+  startTest(): void { this.stopAll(); this.testFrom = performance.now(); this.padTest = new Set(); }
+  /** Najpierw wszystkie diody na czerwono, żółto i zielono, potem zielone są tylko naciśnięte pola. */
+  private drawTest(f: Int32Array | Uint32Array | number[]): void {
+    const step = Math.floor((performance.now() - this.testFrom) / 700);
+    for (let i = 0; i < 81; i++) if (i !== 8) f[i] = step < 3 ? [0xff0000, 0xffb000, 0x00ff00][step] : this.padTest!.has(i) ? 0x00ff00 : scale(0xff0000, 0.3);
   }
   inputs = $state<{ id: string; name: string }[]>([]);
   private boards: MIDIInput[] = [];

@@ -75,7 +75,7 @@ function song() {
 
   // gry i pokaz
   await view('Gry'); await wait(300); await shot('games'); await side.getByRole('button', { name: 'Graj' }).nth(1).click(); await wait(200);
-  for (let i = 0; i < 5; i++) { const g = await pg.evaluate(() => [...document.querySelectorAll('.body .cell')].findIndex((e) => /^rgb\(0, 255, 0/.test(e.style.background) && !e.classList.contains('round'))); if (g >= 0) { const k = g >= 8 ? g + 1 : g; await tap((Math.floor(k / 9) - 1) * 16 + (k % 9)); } await wait(80); }
+  for (let i = 0; i < 5; i++) { const g = await pg.evaluate(() => [...document.querySelectorAll('.body .cell')].findIndex((e) => /^rgb\(0, 255, 0/.test(e.style.backgroundColor) && !e.classList.contains('round'))); if (g >= 0) { const k = g >= 8 ? g + 1 : g; await tap((Math.floor(k / 9) - 1) * 16 + (k % 9)); } await wait(80); }
   console.log((await pg.locator('.foot').innerText()).replace(/\n/g, ' ')); assert.match(await pg.locator('.foot').innerText(), /Wynik: 5/);
   await btn('Fale').click(); await wait(300); await shot('show'); await sent(); await wait(300); assert((await sent()).length > 3);
   await pg.setViewportSize({ width: 400, height: 850 }); await wait(200); console.log('szerokość', await pg.evaluate(() => document.documentElement.scrollWidth));

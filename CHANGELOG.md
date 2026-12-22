@@ -8,7 +8,9 @@ First test release of Launchpad Studio.
 - Import UniPack, MIDI and MP3/WAV, with automatic cutting, lights and difficulty
 - Practice mode, light painting, timeline, games, MP3/WAV/UniPack export
 - English, Polish, German, French and Japanese
-- Start screen, program information and updates in the settings
+- Start screen, program information and a question about updates at startup
+- Sound card choice, sound test, Launchpad test and reconnecting
+- Three pad looks, pad size, full screen for touch, whole grid on the computer keyboard
 
 The entries below come from the original project.
 

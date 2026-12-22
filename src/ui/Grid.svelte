@@ -3,6 +3,7 @@
   import { t, tn } from '../core/i18n.svelte';
   import { onMount } from 'svelte';
   import { app } from '../core/app.svelte';
+  import { keyboard } from '../core/keyboard.svelte';
   import { FLASH } from '../midi/launchpad';
   import { padKey } from '../core/types';
 
@@ -41,8 +42,8 @@
         // Na ekranie ciemne diody rozjaśniamy, żeby kolor pada był czytelny.
         const k = v ? 0.45 + 0.55 * lum : 0;
         const n = lum || 1;
-        cells[i].style.background = v ? `rgb(${(r / n) * k} ${(g / n) * k} ${(b / n) * k})` : '';
-        cells[i].style.boxShadow = lum > 0.6 ? `0 0 18px rgb(${r} ${g} ${b} / 0.55)` : '';
+        cells[i].style.backgroundColor = v ? `rgb(${(r / n) * k} ${(g / n) * k} ${(b / n) * k})` : '';
+        cells[i].style.setProperty('--glow', lum > 0.6 ? `rgb(${r} ${g} ${b} / 0.55)` : 'transparent');
         cells[i].style.color = v && light((r / n) * k, (g / n) * k, (b / n) * k) ? '#0b0c0d' : v ? '#fff' : '';
       }
       id = requestAnimationFrame(draw);
@@ -100,7 +101,8 @@
 </script>
 
 <svelte:window onpointerup={up} onpointercancel={up} />
-<div class="body" role="group" aria-label="Launchpad">
+<!-- Długie przytrzymanie palcem otwierałoby menu zamiast grać. -->
+<div class="body {app.settings.skin}" role="group" aria-label="Launchpad" oncontextmenu={(e) => e.preventDefault()}>
   {#each Array(81) as _, i}
     {#if i === 8}<div class="logo" class:live={app.deviceName}></div>
     {:else}
@@ -115,17 +117,22 @@
         onkeyup={(e) => { if (e.key === 'Enter') app.release(i); }}
         ondragstart={(e) => { if (k) e.dataTransfer?.setData('text/x-pad', k); }}
         ondragover={(e) => { if (k) { e.preventDefault(); over = k; } }} ondragleave={() => (over = '')} ondrop={(e) => drop(e, i)}
-      >{#if i < 4 && !(app.painting && app.lights.mode === 'paint')}<Icon name={TOP_ICONS[i]} />{:else}<span>{text(i)}</span>{/if}</button>
+      >{#if i < 4 && !(app.painting && app.lights.mode === 'paint')}<Icon name={TOP_ICONS[i]} />{:else}<span>{text(i)}</span>{/if}{#if app.settings.keyLabels && keyboard.label(i)}<kbd aria-hidden="true">{keyboard.label(i)}</kbd>{/if}</button>
     {/if}
   {/each}
 </div>
 
 <style>
   .body { display: grid; grid-template: repeat(9, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr)); gap: 1.3%; aspect-ratio: 1; height: 100%; max-width: 100%; margin: auto; padding: 2.4%; background: #08090a; border-radius: 16px; font-size: clamp(8px, 1.75cqmin, 13px); touch-action: none; user-select: none; }
-  .cell { min-height: 0; min-width: 0; padding: 3px; border: 0; border-radius: 9%; background: #26292e; color: #c4cad1; overflow: hidden; font-size: inherit; font-weight: 500; transition: none; line-height: 1.15; display: grid; place-items: center; text-align: center; }
+  .cell { min-height: 0; min-width: 0; padding: 3px; border: 0; border-radius: 9%; background: #26292e; color: #c4cad1; overflow: hidden; font-size: inherit; font-weight: 500; transition: none; line-height: 1.15; display: grid; place-items: center; text-align: center; position: relative; }
+  kbd { position: absolute; left: 6%; top: 5%; font: inherit; font-weight: 700; font-size: 0.85em; line-height: 1.25; min-width: 1.6em; padding: 0 3px; border-radius: 4px; background: rgb(0 0 0 / 0.65); color: #fff; pointer-events: none; }
   .cell span { max-width: 100%; max-height: 100%; overflow: hidden; overflow-wrap: break-word; white-space: normal; pointer-events: none; }
   .round { border-radius: 50%; width: 80%; aspect-ratio: 1; place-self: center; padding: 0; font-weight: 600; font-size: 0.93em; }
   .cell:active { transform: scale(0.96); }
+  .matte .cell { background-image: linear-gradient(rgb(255 255 255 / 0.08), rgb(0 0 0 / 0.14)); box-shadow: 0 0 18px var(--glow, transparent), inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 -2px 3px rgb(0 0 0 / 0.25); }
+  .glass .cell { background-image: linear-gradient(170deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.12) 34%, transparent 35%), radial-gradient(circle at 50% 110%, rgb(255 255 255 / 0.28), transparent 60%); box-shadow: 0 0 22px var(--glow, transparent), inset 0 0 0 1px rgb(255 255 255 / 0.3), inset 0 -6px 12px rgb(0 0 0 / 0.22); border-radius: 14%; }
+  .glass .round { border-radius: 50%; }
+  .flat .cell { border-radius: 4%; } .flat .round { border-radius: 50%; }
   .sel { outline: 3px solid #fff; outline-offset: 1px; }
   .over { outline: 3px dashed var(--amber); }
   .logo { width: 30%; aspect-ratio: 1; place-self: center; border-radius: 50%; background: #2a2d31; }

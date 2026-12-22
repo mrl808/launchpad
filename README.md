@@ -30,6 +30,15 @@ npm run dist     # instalator .exe (na Windowsie)
 
 Prawa kolumna (A–H): strona padów, w sekwencerze kroki (A–D) i wzory (E–H), w klawiszach brzmienie, w mikserze wyciszenie kanału.
 
+## Granie bez Launchpada
+
+- **Dotyk i mysz:** przycisk pełnego ekranu nad padami zostawia same pady, można grać kilkoma palcami. Wychodzi się krzyżykiem albo Esc.
+- **Klawiatura:** `1–8`, `Q–I`, `A–K`, `Z–,` to dolne cztery rzędy, a z przytrzymanym Shiftem (albo Caps Lockiem) górne cztery.
+- **Wygląd:** w ustawieniach są trzy skórki (szkło, mat, płaskie), rozmiar padów i podpisy klawiszy.
+
+Gdy Launchpad jest podłączony, a program go nie widzi, użyj przycisku ponownego łączenia na górnym pasku.
+*Ustawienia → Sprawdź Launchpada* zapala wszystkie diody i pokazuje, które przyciski dochodzą do programu.
+
 ## Utwory
 
 | Format | Co wczytuje |
@@ -55,7 +64,9 @@ Wbudowane utwory to uproszczone aranżacje dzieł z domeny publicznej oraz włas
 
 ## ASIO
 
-*Ustawienia → Wyszukaj sterowniki ASIO*, potem wybierz urządzenie. Potrzebny jest sterownik ASIO karty dźwiękowej albo ASIO4ALL.
+*Ustawienia → Graj przez → Sterownik ASIO*; karty wyszukują się same. Potrzebny jest sterownik ASIO karty dźwiękowej albo ASIO4ALL.
+Bez ASIO zostaje domyślna karta Windows albo wybrana karta przez WASAPI. *Sprawdź dźwięk* gra trzy tony: z lewej, z prawej i ze środka.
+Panelu samego sterownika program nie otwiera, bo biblioteka dźwięku tego nie udostępnia.
 Tam też wybiera się wejście karty do nagrywania sampli.
 Trzaski oznaczają, że trzeba zwiększyć bufor lub zapas.
 

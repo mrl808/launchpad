@@ -1,33 +1,45 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import Range from './Range.svelte';
   import { LANGS, lang, setLang, t, type Lang } from '../core/i18n.svelte';
+  import { keyboard } from '../core/keyboard.svelte';
+  import type { Skin } from '../core/storage';
   import { app } from '../core/app.svelte';
   let { dialog = $bindable() }: { dialog?: HTMLDialogElement } = $props();
   const o = $derived(app.settings.output);
-  const known = $derived(o.api === 'web' || app.audioDevices.some((d) => d.api === o.api && d.name === o.name) ? app.audioDevices : [{ api: o.api, name: o.name }, ...app.audioDevices]);
-  const NAMES = { asio: 'ASIO', wasapi: 'Windows (WASAPI)', web: '' };
-  function pick(v: string): void { const [api, ...n] = v.split('|'); void app.setOutput(api as 'web' | 'asio' | 'wasapi', n.join('|')); }
+  const known = $derived.by(() => { const l = app.audioDevices.filter((d) => d.api === o.api); return l.some((d) => d.name === o.name) ? l : [{ api: o.api, name: o.name }, ...l]; });
+  let busy = $state(false);
+  async function scan(): Promise<void> { busy = true; await app.scanAudio(); busy = false; }
+  async function system(el: HTMLSelectElement): Promise<void> {
+    busy = true; await app.setSoundSystem(el.value as typeof o.api); busy = false;
+    el.value = app.settings.output.api; // gdy nic nie znaleziono, zostaje poprzednie wyjście
+  }
   /** wejścia ma to samo urządzenie, przez które gra dźwięk */
   const inputs = $derived(app.audioDevices.find((d) => d.api === o.api && d.name === o.name)?.inputs ?? (o.input >= 0 ? o.input + o.inputs : 0));
   function tune(p: { frames?: number; queue?: number; input?: number; inputs?: number }): void { Object.assign(app.settings.output, p); app.saveSettings(); void app.setOutput(o.api, o.name); }
-  /** Sterują nimi położenia klawiszy, więc podpisy zależą od typowego układu dla języka. */
-  const ROWS = { en: ['1–8', 'Q–I', 'A–K', 'Z–,'], pl: ['1–8', 'Q–I', 'A–K', 'Z–,'], ja: ['1–8', 'Q–I', 'A–K', 'Z–,'], de: ['1–8', 'Q–I', 'A–K', 'Y–,'], fr: ['1–8', 'A–I', 'Q–K', 'W–;'] };
+  const SKINS = $derived({ glass: t('Glass'), matte: t('Matte'), flat: t('Flat') });
   const keys = $derived<[string[], string][]>([
     [[t('Space')], t('Play or pause song')], [['Enter'], t('Record loop')], [['Esc'], t('Stop everything')],
-    [['Ctrl', 'Z'], t('Undo')], [['Ctrl', 'Y'], t('Redo')], [ROWS[lang()], t('Bottom four pad rows')], [['←', '↑', '↓', '→'], t('Move around the grid')],
+    [['Ctrl', 'Z'], t('Undo')], [['Ctrl', 'Y'], t('Redo')], [keyboard.rows(), t('Bottom four pad rows')], [['Shift'], t('Hold for the top four rows (Caps Lock keeps it on)')], [['←', '↑', '↓', '→'], t('Move around the grid')],
   ]);
 </script>
-<dialog aria-labelledby="settings-title" bind:this={dialog} onclick={(e) => { if (e.target === dialog) dialog?.close(); }}>
+<dialog aria-labelledby="settings-title" bind:this={dialog} onclose={() => (app.padTest = null)} onclick={(e) => { if (e.target === dialog) dialog?.close(); }}>
   <div class="stack">
     <div class="row"><h2 id="settings-title" class="grow">{t('Settings')}</h2><button class="quiet icon" aria-label={t('Close')} title={t('Close')} onclick={() => dialog?.close()}><Icon name="close" /></button></div>
     <label class="field"><span>{t('Language')}</span><select aria-label="Language" value={lang()} onchange={(e) => setLang(e.currentTarget.value as Lang)}>{#each Object.entries(LANGS) as [id, name]}<option value={id} lang={id}>{name}</option>{/each}</select></label>
+    <h3 class="divided">{t('Pads on screen')}</h3>
+    <div class="field"><span>{t('Look')}</span><div class="seg" role="group" aria-label={t('Look')}>{#each Object.entries(SKINS) as [id, name]}<button class:on={app.settings.skin === id} aria-pressed={app.settings.skin === id} onclick={() => { app.settings.skin = id as Skin; app.saveSettings(); }}>{name}</button>{/each}</div></div>
+    <label class="field"><span>{t('Size')}</span><Range min={0.5} max={1} step={0.05} value={app.settings.padSize} aria-valuetext="{Math.round(app.settings.padSize * 100)}%" oninput={(e) => { app.settings.padSize = e.currentTarget.valueAsNumber; app.saveSettings(); }} /></label>
+    <label class="row"><input type="checkbox" role="switch" bind:checked={app.settings.keyLabels} onchange={() => app.saveSettings()} /> {t('Show computer keys on the pads')}</label>
     <h3 class="divided">{t('Sound')}</h3>
+    <label class="field"><span>{t('Volume')}</span><Range aria-label={t('Master volume')} value={app.fx.volume} oninput={(e) => app.setFx({ volume: e.currentTarget.valueAsNumber })} /></label>
     {#if app.engine.hasNative}
-      <label class="field"><span>{t('Output')}</span><select value={o.api === 'web' ? 'web|' : `${o.api}|${o.name}`} onchange={(e) => pick(e.currentTarget.value)}>
-        <option value="web|">{t('System default output')}</option>
-        {#each known as d}<option value="{d.api}|{d.name}">{NAMES[d.api]}: {d.name}</option>{/each}
+      <label class="field"><span>{t('Play through')}</span><select value={o.api} disabled={busy} onchange={(e) => void system(e.currentTarget)}>
+        <option value="web">{t('Windows default sound card')}</option>
+        <option value="wasapi">{t('Chosen sound card (WASAPI)')}</option>
+        <option value="asio">{t('ASIO driver (shortest delay)')}</option>
       </select></label>
-      <button onclick={() => app.scanAudio()}>{t('Find ASIO drivers')}</button>
+      {#if o.api !== 'web'}<label class="field"><span>{t('Sound card')}</span><select value={o.name} disabled={busy} onchange={(e) => void app.setOutput(o.api, e.currentTarget.value)}>{#each known as d}<option value={d.name}>{d.name}</option>{/each}</select></label>{/if}
       {#if o.api !== 'web'}
         <label class="field"><span>{t('Buffer')}</span><select value={o.frames} onchange={(e) => tune({ frames: +e.currentTarget.value })}>{#each [32, 64, 128, 256, 512, 1024] as n}<option value={n}>{t('{0} samples', n)}</option>{/each}</select></label>
         <label class="field"><span>{t('Reserve')}</span><select value={o.queue} onchange={(e) => tune({ queue: +e.currentTarget.value })}>{#each [1, 2, 3, 4, 6] as n}<option value={n}>{t('{0} × buffer', n)}</option>{/each}</select></label>
@@ -35,11 +47,22 @@
           <option value="-1|1">{t('System microphone')}</option>{#each Array(Math.min(32, inputs)) as _, i}<option value="{i}|1">{t('Input {0}', i + 1)}</option>{/each}{#each Array(Math.min(16, inputs >> 1)) as _, i}<option value="{i * 2}|2">{t('Inputs {0} (stereo)', `${i * 2 + 1}–${i * 2 + 2}`)}</option>{/each}
         </select></label>{/if}
         <p class="muted">{t('If you hear crackling, increase the buffer or reserve. Smaller values respond faster.')}</p>
+        {#if o.api === 'asio'}<p class="muted">{t('The driver\'s own options are in its program, usually an icon next to the Windows clock.')}</p>{/if}
       {/if}
     {:else}<p class="muted">{t('The browser uses the system output. ASIO works only in the Windows app.')}</p>{/if}
-    <p class="muted">{app.audioInfo}</p>
+    <div class="row"><button onclick={() => app.testSound()}>{t('Test sound')}</button>{#if app.engine.hasNative}<button disabled={busy} onclick={() => void scan()}>{t('Find sound cards again')}</button>{/if}<span class="muted">{app.audioInfo}</span></div>
     <h3 class="divided">Launchpad</h3>
-    <p>{t(app.midiStatus)}</p>
+    <p role="status">{t(app.midiStatus)}</p>
+    <div class="row">
+      {#if app.padTest}<button class="go" onclick={() => (app.padTest = null)}>{t('Finish test')}</button>
+      {:else}<button disabled={!app.deviceName} onclick={() => app.startTest()}>{t('Test the Launchpad')}</button>{/if}
+      <button onclick={() => void app.reconnect()}>{t('Reconnect')}</button>
+    </div>
+    {#if app.padTest}
+      <p>{t('All lights should turn red, amber and green. Then press every button: it should turn green here and on the Launchpad.')}</p>
+      <div class="test" aria-hidden="true">{#each Array(81) as _, i}<i class:round={i < 9 || i % 9 === 8} class:none={i === 8} class:hit={app.padTest.has(i)}></i>{/each}</div>
+      <p role="status">{app.padTest.size === 80 ? t('Everything works.') : t('Buttons received: {0} of 80', app.padTest.size)}</p>
+    {/if}
     <label class="field"><span>{t('Lights')}</span><select bind:value={app.settings.effect} onchange={() => app.saveSettings()}><option value="ripple">{t('Ripple on press')}</option><option value="cross">{t('Cross on press')}</option><option value="none">{t('No effects')}</option></select></label>
     <h3 class="divided">{t('MIDI keyboard and other programs')}</h3>
     <label class="field"><span>{t('MIDI keyboard')}</span><select value={app.settings.midiIn} onchange={(e) => app.setMidiIn(e.currentTarget.value)}><option value="all">{app.inputs.length ? t('All connected') : t('Any, once connected')}</option><option value="">{t('None')}</option>{#each app.inputs as p}<option value={p.id}>{p.name}</option>{/each}</select></label>
@@ -69,6 +92,7 @@
   dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; align-items: center; }
   dt { display: flex; gap: 4px; } dd { margin: 0; color: var(--muted); }
   kbd { font: inherit; font-size: 12px; background: var(--raised); border: 1px solid var(--edge); border-radius: 5px; padding: 1px 7px; }
+  .test { display: grid; grid-template-columns: repeat(9, 22px); gap: 4px; } .test i { height: 22px; border-radius: 4px; background: var(--raised); border: 1px solid var(--edge); } .test .round { border-radius: 50%; } .test .none { visibility: hidden; } .test .hit { background: var(--green); border-color: var(--green); }
   .about { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; } .about img { width: 44px; height: 44px; border-radius: 9px; } .about div { display: grid; gap: 2px; }
   a { color: inherit; }
   dialog { width: min(520px, 94vw); }
