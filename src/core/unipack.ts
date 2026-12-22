@@ -1,6 +1,7 @@
 import { cell, newPad, newProject, padCell, padKey, type LedAnim, type PadSound, type Project, type SongEvent } from './types';
 import { PALETTE } from './palette';
 import { hueColor } from './midi';
+import { t as tr } from './i18n.svelte';
 
 export interface Imported { project: Project; files: Map<string, Uint8Array>; warnings: string[] }
 
@@ -25,14 +26,14 @@ function roundCell(n: number): number | null {
 export function readUnipack(entries: Record<string, Uint8Array>, fallback: string): Imported {
   const paths = Object.keys(entries);
   const infoPath = paths.filter((p) => /(^|\/)info$/i.test(p)).sort((a, b) => a.length - b.length)[0];
-  if (!infoPath) throw new Error('W archiwum nie ma pliku „info”, więc to nie jest UniPack');
+  if (!infoPath) throw new Error('The archive has no “info” file, so it is not a UniPack');
   const root = infoPath.slice(0, -4);
   const find = (name: string) => paths.find((p) => p.toLowerCase() === (root + name).toLowerCase());
   const warnings: string[] = [];
   const info: Record<string, string> = {};
   for (const l of lines(entries[infoPath])) { const i = l.indexOf('='); if (i > 0) info[l.slice(0, i).trim().toLowerCase()] = l.slice(i + 1).trim(); }
   const chains = Math.min(24, Math.max(1, int(info.chain) || 1));
-  if (int(info.buttonx) > 8 || int(info.buttony) > 8) warnings.push('Paczka ma siatkę większą niż 8×8, część padów pominięto');
+  if (int(info.buttonx) > 8 || int(info.buttony) > 8) warnings.push(tr('The pack\'s grid is larger than 8×8, some pads were skipped'));
   const rows = Math.min(8, int(info.buttonx) || 8), cols = Math.min(8, int(info.buttony) || 8);
   const project = newProject({ title: info.title || fallback, author: info.producername || '', source: 'unipack', pages: Math.max(8, chains) });
   const files = new Map<string, Uint8Array>();
@@ -57,7 +58,7 @@ export function readUnipack(entries: Record<string, Uint8Array>, fallback: strin
   };
 
   const ks = find('keySound');
-  if (!ks) throw new Error('W paczce brakuje pliku „keySound”');
+  if (!ks) throw new Error('The pack has no “keySound” file');
   for (const l of lines(entries[ks])) {
     // nazwa pliku może zawierać spacje, więc liczby na końcu odcinamy osobno
     const m = /^(\d+)\s+(\d+)\s+(\d+)\s+(.+)$/.exec(l);
@@ -159,8 +160,8 @@ export function readUnipack(entries: Record<string, Uint8Array>, fallback: strin
     else if (song.length > 1 && t / 1000 > song.at(-1)!.t) turn(page);
     if (song.length > 1) project.song = song;
   }
-  if (bad.missing.size) warnings.push(`Brak plików dźwiękowych: ${bad.missing.size}`);
-  if (bad.sound + bad.led + bad.auto) warnings.push(`Pominięto nieczytelne linie: ${bad.sound + bad.led + bad.auto}`);
-  if (!project.song.length) warnings.push('Paczka nie ma autoodtwarzania, możesz grać ją ręcznie');
+  if (bad.missing.size) warnings.push(tr('Missing sound files: {0}', bad.missing.size));
+  if (bad.sound + bad.led + bad.auto) warnings.push(tr('Unreadable lines skipped: {0}', bad.sound + bad.led + bad.auto));
+  if (!project.song.length) warnings.push(tr('The pack has no auto play, you can play it by hand'));
   return { project, files, warnings };
 }

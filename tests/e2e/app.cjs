@@ -7,6 +7,7 @@ function wav(f) { const n = 9600, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 
   const pg = await br.newPage({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2 });
   pg.setDefaultTimeout(8000); const errs = []; pg.on('pageerror', (e) => errs.push(e.stack)); pg.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
   await pg.addInitScript({ path: path.join(__dirname, 'mock-midi.js') });
+  await pg.addInitScript(() => localStorage.setItem('lang', 'pl'));
   await pg.goto('http://localhost:4173/'); await pg.waitForTimeout(1200);
   const midi = (...m) => pg.evaluate((m) => window.__midi(...m), m);
   const sent = () => pg.evaluate(() => window.__sent.splice(0));

@@ -26,7 +26,7 @@ function open(api: string, name: string, frames: number, queue: number): void {
   const mine = ++generation;
   rt = new RtAudio(API[api]);
   const dev = rt.getDevices().find((d: any) => d.name === name && d.outputChannels > 0);
-  if (!dev) throw new Error(`Nie znaleziono urządzenia „${name}”`);
+  if (!dev) throw new Error(`Device not found: ${name}`);
   const rate = dev.preferredSampleRate || (dev.sampleRates.includes(48000) ? 48000 : dev.sampleRates[0]) || 48000;
   const channels = Math.min(2, dev.outputChannels);
   let queued = 0;

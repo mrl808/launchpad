@@ -5,7 +5,7 @@ import { emptyPattern, newPad, newProject, padKey, type Instrument, type MidiTra
 const STEP: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 export function pitch(s: string): number {
   const m = /^([A-G])([#b]?)(-?\d)$/.exec(s);
-  if (!m) throw new Error('Zła nuta: ' + s);
+  if (!m) throw new Error('Bad note: ' + s);
   return STEP[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + (Number(m[3]) + 1) * 12;
 }
 /** „E4:1.5 C4+E4:2 -:1”: nuta lub akord, dwukropek, długość w ćwierćnutach; „-” to pauza. */
@@ -44,24 +44,24 @@ function prelude(): Project {
   const q = (s: string) => s.split(' ').map((n) => n + ':0.25').join(' ');
   right += `-:0.5 ${q('F3 A3 C4 F4 C4 A3 C4 A3 F3 A3 F3 D3 F3 D3')} -:0.5 ${q('G3 B3 D4 F4 D4 B3 D4 B3 G3 B3 D3 F3 E3 D3')} E4+G4+C5:4`;
   left += 'C2:0.25 C3:3.75 C2:0.25 B2:3.75 C2+C3:4';
-  return song('preludium', 'Preludium C-dur BWV 846', 'J. S. Bach', 68, [['Prawa ręka', 'piano', right, 0.7], ['Lewa ręka', 'piano', left, 0.7]]);
+  return song('preludium', 'Prelude in C major BWV 846', 'J. S. Bach', 68, [['Right hand', 'piano', right, 0.7], ['Left hand', 'piano', left, 0.7]]);
 }
 
 function demo(): Project {
-  const p = newProject({ id: 'builtin-neon', title: 'Neon (demo z pętlami)', author: 'Launchpad Studio', source: 'builtin', bpm: 124, updated: 0 });
+  const p = newProject({ id: 'builtin-neon', title: 'Neon (loop demo)', author: 'Launchpad Studio', source: 'builtin', bpm: 124, updated: 0 });
   const chords = [['Am', 'A3 C4 E4 G4'], ['F', 'F3 A3 C4 E4'], ['C', 'C4 E4 G4 B4'], ['G', 'G3 B3 D4 A4']];
   const put = (r: number, c: number, pad: Parameters<typeof newPad>[0]) => { p.pads[padKey(0, r, c)] = newPad(pad); };
   // góra: melodia (pentatonika a-moll), niżej akordy po nucie, bas i perkusja
   const lead = 'A5 C6 D6 E6 G6 A6 C7 D7 A4 C5 D5 E5 G5 A5 C6 E6'.split(' ');
   lead.forEach((n, i) => put(Math.floor(i / 8), i % 8, { name: n, color: hueColor(190 + (i % 8) * 8), sounds: [{ kind: 'synth', inst: i < 8 ? 'bell' : 'pluck', note: pitch(n) }], channel: 0 }));
   chords.forEach(([name, ns], k) => ns.split(' ').forEach((n, i) => put(2 + (k >> 1), (k % 2) * 4 + i, { name: `${name} ${n}`, color: hueColor(280 + k * 18), sounds: [{ kind: 'synth', inst: 'strings', note: pitch(n) }], mode: 'hold', channel: 1 })));
-  'A1 C2 D2 E2 F2 G2 A2 C3'.split(' ').forEach((n, i) => put(4, i, { name: 'Bas ' + n, color: '#ff8000', sounds: [{ kind: 'synth', inst: 'bass', note: pitch(n) }], mode: 'hold', channel: 2 }));
-  const kit: [string, string, string][] = [['Stopa', 'kick', '#ff2020'], ['Werbel', 'snare', '#ffcc00'], ['Klask', 'clap', '#ffcc00'], ['Hat', 'hat', '#40ff40'], ['O.Hat', 'openhat', '#40ff40'], ['Tom', 'tom', '#ff8000'], ['Rim', 'rim', '#ffcc00'], ['Crash', 'crash', '#40ff40']];
+  'A1 C2 D2 E2 F2 G2 A2 C3'.split(' ').forEach((n, i) => put(4, i, { name: 'Bass ' + n, color: '#ff8000', sounds: [{ kind: 'synth', inst: 'bass', note: pitch(n) }], mode: 'hold', channel: 2 }));
+  const kit: [string, string, string][] = [['Kick', 'kick', '#ff2020'], ['Snare', 'snare', '#ffcc00'], ['Clap', 'clap', '#ffcc00'], ['Hat', 'hat', '#40ff40'], ['O.Hat', 'openhat', '#40ff40'], ['Tom', 'tom', '#ff8000'], ['Rim', 'rim', '#ffcc00'], ['Crash', 'crash', '#40ff40']];
   kit.forEach(([name, id, color], i) => put(7, i, { name, color, sounds: [{ kind: 'sample', id: 'kit:' + id }], channel: 3, choke: id.includes('hat') ? 1 : 0 }));
   [['808', '808', '#ff2020'], ['Kick', 'kick', '#ff2020'], ['Hat', 'hat', '#40ff40'], ['Clap', 'clap', '#ffcc00']].forEach(([name, f, color], i) =>
     put(6, i, { name, color, sounds: [{ kind: 'sample', id: `url:samples/default/${f}.mp3` }], channel: 3 }));
-  ['A5 E5 C5 A4', 'A4 C5 E5 A5'].forEach((ns, i) => put(6, 4 + i, { name: i ? 'Akord ↑' : 'Akord ↓', color: '#c040ff', sounds: ns.split(' ').map((n) => ({ kind: 'synth', inst: 'epiano', note: pitch(n) })), channel: 0 }));
-  p.channels = p.channels.map((c, i) => ({ ...c, name: ['Melodia', 'Akordy', 'Bas', 'Perkusja'][i] ?? c.name, delay: i === 0 ? 0.35 : c.delay, reverb: i < 2 ? 0.3 : c.reverb }));
+  ['A5 E5 C5 A4', 'A4 C5 E5 A5'].forEach((ns, i) => put(6, 4 + i, { name: i ? 'Chord ↑' : 'Chord ↓', color: '#c040ff', sounds: ns.split(' ').map((n) => ({ kind: 'synth', inst: 'epiano', note: pitch(n) })), channel: 0 }));
+  p.channels = p.channels.map((c, i) => ({ ...c, name: ['Melody', 'Chords', 'Bass', 'Drums'][i] ?? c.name, delay: i === 0 ? 0.35 : c.delay, reverb: i < 2 ? 0.3 : c.reverb }));
   const pat = emptyPattern();
   const on = (r: number, s: string) => [...s].forEach((x, i) => { pat[r][i] = pat[r][i + 16] = x === 'x'; });
   on(0, 'x...x...x...x...'); on(2, '....x.......x...'); on(3, 'x.x.x.x.x.x.x.xx'); on(4, '..x...x...x...x.');
@@ -127,15 +127,15 @@ export function builtins(): Project[] {
   const kotL = `${wC} ${wG} C3+E3+G3:3`;
   return [
     demo(),
-    song('kotek', 'Wlazł kotek na płotek', 'melodia ludowa', 110, [['Melodia', 'epiano', `${kot} ${kot2} ${kot} ${kot2}`, 0.9], ['Akompaniament', 'pluck', rep(kotL, 4), 0.35]]),
-    song('oda', 'Oda do radości', 'L. van Beethoven', 112, [
-      ['Melodia', 'piano', `${ode} E4:1.5 D4:0.5 D4:2 ${ode} D4:1.5 C4:0.5 C4:2 ${odeB} ${ode} D4:1.5 C4:0.5 C4:2`, 0.9],
-      ['Akompaniament', 'strings', `${odeBass} ${odeBass.replace(/G2\+D3:4$/, 'G2+D3:2 C3+G3:2')} G2+D3:4 G2+D3:4 G2+D3:4 A2+E3:2 G2+D3:2 ${odeBass.replace(/G2\+D3:4$/, 'G2+D3:2 C3+G3:2')}`, 0.6]]),
-    song('cicha', 'Cicha noc', 'F. X. Gruber', 84, [['Melodia', 'bell', cicha, 0.9], ['Akompaniament', 'epiano', cichaL, 0.35]]),
-    song('jingle', 'Jingle Bells', 'J. L. Pierpont', 176, [['Melodia', 'bell', jb, 0.9], ['Akompaniament', 'pluck', jbAll, 0.4]]),
-    song('korobeiniki', 'Korobiejniki', 'melodia ludowa', 144, [['Melodia', 'lead', `${kor} ${korB} ${kor} ${korB}`, 0.8], ['Bas', 'bass', `${korL} ${korBL} ${korL} ${korBL}`, 0.6]]),
-    song('eliza', 'Dla Elizy (temat)', 'L. van Beethoven', 132, [['Prawa ręka', 'piano', `${elA} ${elEnd} ${elB} ${elA} ${elEnd}`, 0.8], ['Lewa ręka', 'piano', `${elL} ${elBL} ${elL}`, 0.6]]),
-    song('kanon', 'Kanon D-dur (fragmenty)', 'J. Pachelbel', 92, [['Melodia', 'strings', canonM, 0.9], ['Podstawa', 'epiano', `${rep(canon, 5)} D2+D3+A3:4`, 0.6]]),
+    song('kotek', 'Wlazł kotek na płotek', 'folk tune', 110, [['Melody', 'epiano', `${kot} ${kot2} ${kot} ${kot2}`, 0.9], ['Accompaniment', 'pluck', rep(kotL, 4), 0.35]]),
+    song('oda', 'Ode to Joy', 'L. van Beethoven', 112, [
+      ['Melody', 'piano', `${ode} E4:1.5 D4:0.5 D4:2 ${ode} D4:1.5 C4:0.5 C4:2 ${odeB} ${ode} D4:1.5 C4:0.5 C4:2`, 0.9],
+      ['Accompaniment', 'strings', `${odeBass} ${odeBass.replace(/G2\+D3:4$/, 'G2+D3:2 C3+G3:2')} G2+D3:4 G2+D3:4 G2+D3:4 A2+E3:2 G2+D3:2 ${odeBass.replace(/G2\+D3:4$/, 'G2+D3:2 C3+G3:2')}`, 0.6]]),
+    song('cicha', 'Silent Night', 'F. X. Gruber', 84, [['Melody', 'bell', cicha, 0.9], ['Accompaniment', 'epiano', cichaL, 0.35]]),
+    song('jingle', 'Jingle Bells', 'J. L. Pierpont', 176, [['Melody', 'bell', jb, 0.9], ['Accompaniment', 'pluck', jbAll, 0.4]]),
+    song('korobeiniki', 'Korobeiniki', 'folk tune', 144, [['Melody', 'lead', `${kor} ${korB} ${kor} ${korB}`, 0.8], ['Bass', 'bass', `${korL} ${korBL} ${korL} ${korBL}`, 0.6]]),
+    song('eliza', 'Für Elise (theme)', 'L. van Beethoven', 132, [['Right hand', 'piano', `${elA} ${elEnd} ${elB} ${elA} ${elEnd}`, 0.8], ['Left hand', 'piano', `${elL} ${elBL} ${elL}`, 0.6]]),
+    song('kanon', 'Canon in D (excerpts)', 'J. Pachelbel', 92, [['Melody', 'strings', canonM, 0.9], ['Ground bass', 'epiano', `${rep(canon, 5)} D2+D3+A3:4`, 0.6]]),
     prelude(),
   ];
 }

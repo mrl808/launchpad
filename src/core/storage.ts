@@ -15,7 +15,7 @@ async function run<T>(stores: string[], mode: IDBTransactionMode, fn: (t: IDBTra
     const t = d.transaction(stores, mode);
     const r = fn(t);
     t.oncomplete = () => ok(r?.result as T);
-    t.onerror = t.onabort = () => no(t.error ?? new Error('Błąd zapisu'));
+    t.onerror = t.onabort = () => no(t.error ?? new Error('Write error'));
   });
 }
 export const store = {

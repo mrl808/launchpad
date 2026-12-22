@@ -47,14 +47,14 @@ export interface Project {
 }
 export const uid = () => crypto.randomUUID().slice(0, 13).replace('-', '');
 
-const DRUMS: [string, string][] = [['Stopa', 'kick'], ['Werbel', 'snare'], ['Klask', 'clap'], ['Hi-hat', 'hat'], ['Otwarty hat', 'openhat'], ['Tom', 'tom'], ['Rim', 'rim'], ['Shaker', 'shaker']];
+const DRUMS: [string, string][] = [['Kick', 'kick'], ['Snare', 'snare'], ['Clap', 'clap'], ['Hi-hat', 'hat'], ['Open hat', 'openhat'], ['Tom', 'tom'], ['Rim', 'rim'], ['Shaker', 'shaker']];
 export const emptyPattern = () => Array.from({ length: 8 }, () => Array<boolean>(32).fill(false));
 export function newProject(p: Partial<Project> = {}): Project {
   return {
-    id: uid(), title: 'Nowy projekt', author: '', source: 'own', bpm: 120, pages: 8, updated: Date.now(),
+    id: uid(), title: 'New project', author: '', source: 'own', bpm: 120, pages: 8, updated: Date.now(),
     pads: {}, song: [], backing: [], leds: {}, loops: [],
     seq: { tracks: DRUMS.map(([name, id]) => ({ name, sound: { kind: 'sample', id: 'kit:' + id }, volume: 0.8, channel: 6 })), patterns: Array.from({ length: 4 }, emptyPattern), steps: 16, swing: 0 },
-    channels: Array.from({ length: 8 }, (_, i) => ({ name: ['Kanał 1', 'Kanał 2', 'Kanał 3', 'Kanał 4', 'Kanał 5', 'Podkład', 'Sekwencer', 'Klawisze'][i], volume: 0.85, mute: false, delay: 0, reverb: i === 7 ? 0.15 : 0 })),
+    channels: Array.from({ length: 8 }, (_, i) => ({ name: ['Channel 1', 'Channel 2', 'Channel 3', 'Channel 4', 'Channel 5', 'Backing', 'Sequencer', 'Keys'][i], volume: 0.85, mute: false, delay: 0, reverb: i === 7 ? 0.15 : 0 })),
     samples: {}, ...p,
   };
 }

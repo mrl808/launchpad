@@ -1,7 +1,7 @@
 /** Wbudowany zestaw perkusyjny, liczony przy starcie (bez plików). */
 export const KIT = ['kick', 'snare', 'clap', 'hat', 'openhat', 'tom', 'rim', 'cowbell', 'crash', 'shaker'] as const;
 export type Drum = (typeof KIT)[number];
-export const KIT_NAMES: Record<Drum, string> = { kick: 'Stopa', snare: 'Werbel', clap: 'Klask', hat: 'Hi-hat', openhat: 'Otwarty hat', tom: 'Tom', rim: 'Rim', cowbell: 'Cowbell', crash: 'Crash', shaker: 'Shaker' };
+export const KIT_NAMES: Record<Drum, string> = { kick: 'Kick', snare: 'Snare', clap: 'Clap', hat: 'Hi-hat', openhat: 'Open hat', tom: 'Tom', rim: 'Rim', cowbell: 'Cowbell', crash: 'Crash', shaker: 'Shaker' };
 
 export function renderDrum(d: Drum, sr: number): Float32Array {
   let seed = 12345;

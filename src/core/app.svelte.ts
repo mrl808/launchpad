@@ -3,6 +3,7 @@ import { DEFAULT_FX } from '../engine/dsp';
 import { INSTRUMENTS, type Fx, type Trigger } from '../engine/protocol';
 import { FLASH, identify, rankPort, type Device } from '../midi/launchpad';
 import { exportLpad, importSong, wav } from './files';
+import { message, t, tn } from './i18n.svelte';
 import { LedPlayer, rgb, scale } from './leds';
 import { arrange, drumFor, noteName } from './midi';
 import { accuracy, loopWindow, practiceSteps, type PracticeStep, type Score } from './practice';
@@ -16,12 +17,11 @@ type Source = 'user' | 'song' | 'loop';
 const EARLY = 0.45; // s przed czasem, gdy trafienie w trybie nauki już się liczy
 const LOOK = 0.09; // s zapasu przy planowaniu dźwięków
 export const SCALES: Record<string, { name: string; steps: number[] }> = {
-  major: { name: 'Durowa', steps: [0, 2, 4, 5, 7, 9, 11] }, minor: { name: 'Molowa', steps: [0, 2, 3, 5, 7, 8, 10] },
-  pentaMinor: { name: 'Pentatonika moll', steps: [0, 3, 5, 7, 10] }, pentaMajor: { name: 'Pentatonika dur', steps: [0, 2, 4, 7, 9] },
-  blues: { name: 'Bluesowa', steps: [0, 3, 5, 6, 7, 10] }, dorian: { name: 'Dorycka', steps: [0, 2, 3, 5, 7, 9, 10] },
-  harmonic: { name: 'Harmoniczna moll', steps: [0, 2, 3, 5, 7, 8, 11] }, chromatic: { name: 'Chromatyczna', steps: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+  major: { name: 'Major', steps: [0, 2, 4, 5, 7, 9, 11] }, minor: { name: 'Minor', steps: [0, 2, 3, 5, 7, 8, 10] },
+  pentaMinor: { name: 'Minor pentatonic', steps: [0, 3, 5, 7, 10] }, pentaMajor: { name: 'Major pentatonic', steps: [0, 2, 4, 7, 9] },
+  blues: { name: 'Blues', steps: [0, 3, 5, 6, 7, 10] }, dorian: { name: 'Dorian', steps: [0, 2, 3, 5, 7, 9, 10] },
+  harmonic: { name: 'Harmonic minor', steps: [0, 2, 3, 5, 7, 8, 11] }, chromatic: { name: 'Chromatic', steps: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
 };
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 class App {
   engine = new EngineClient();
@@ -67,11 +67,12 @@ class App {
   scaleId = $state('minor');
   octave = $state(3);
 
-  midiStatus = $state('Szukam Launchpada…');
+  midiStatus = $state('Looking for a Launchpad…');
   deviceName = $state('');
   outputs = $state<{ id: string; name: string }[]>([]);
   audioDevices = $state<OutputDevice[]>([]);
-  audioInfo = $state('');
+  private audio = $state<{ rate: number; ms: number } | null>(null);
+  get audioInfo(): string { return this.audio ? t('{0} kHz, about {1} ms', this.audio.rate / 1000, this.audio.ms.toFixed(0)) : ''; }
   canUndo = $state(false);
   canRedo = $state(false);
 
@@ -127,7 +128,7 @@ class App {
   async init(): Promise<void> {
     this.engine.onEnd = (key) => this.voiceEnded(key);
     this.engine.onRec = (l, r, done) => this.wavChunk(l, r, done);
-    this.engine.onNativeError = (m) => { this.say(`Dźwięk: ${m}. Wracam do wyjścia systemowego.`, true); void this.setOutput('web', ''); };
+    this.engine.onNativeError = (m) => { this.say(t('Audio: {0}. Switching back to the system output.', message(m)), true); void this.setOutput('web', ''); };
     await this.refresh();
     const first = this.library.find((p) => p.id === this.settings.current) ?? this.library[0];
     this.use(first);
@@ -159,10 +160,10 @@ class App {
     try {
       const i = await this.engine.open({ api, name, frames: o.frames, queue: o.queue });
       this.settings.output = { ...o, api, name };
-      this.audioInfo = `${i.rate / 1000} kHz, około ${i.latencyMs.toFixed(0)} ms`;
+      this.audio = { rate: i.rate, ms: i.latencyMs };
       this.saveSettings();
     } catch (e) {
-      this.say(`Nie udało się otworzyć „${name}”: ${message(e)}. Używam wyjścia systemowego.`, true);
+      this.say(t('Could not open “{0}”: {1}. Using the system output.', name, message(e)), true);
       if (api !== 'web') await this.setOutput('web', '');
     }
   }
@@ -172,7 +173,7 @@ class App {
       this.audioDevices = await this.engine.devices();
       const o = this.settings.output;
       if (o.api !== 'web') await this.setOutput(o.api, o.name);
-      if (!this.audioDevices.some((d) => d.api === 'asio')) this.say('Nie znaleziono sterownika ASIO. Zainstaluj sterownik swojej karty dźwiękowej albo ASIO4ALL.', true);
+      if (!this.audioDevices.some((d) => d.api === 'asio')) this.say(t('No ASIO driver found. Install your sound card\'s driver or ASIO4ALL.'), true);
     } catch (e) { this.say(message(e), true); }
   }
   saveSettings(): void { store.saveSettings($state.snapshot(this.settings)); }
@@ -192,29 +193,29 @@ class App {
     for (const t of p.seq.tracks) if (t.sound.kind === 'sample') ids.add(t.sound.id);
     const need = [...ids].filter((id) => !id.startsWith('kit:') && !this.engine.has(id));
     let done = 0, failed = 0;
-    if (need.length) this.busy = 'Wczytuję dźwięki…';
+    if (need.length) this.busy = t('Loading sounds…');
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (let id = need.pop(); id; id = need.pop()) {
         if (mine !== this.loadId) return;
         try {
           const b = id.startsWith('url:') ? new Uint8Array(await (await fetch('./' + id.slice(4))).arrayBuffer()) : await store.sample(id);
-          if (!b) throw new Error('brak');
+          if (!b) throw new Error('missing');
           const s = await this.decode(b);
           if (mine !== this.loadId) return;
           this.engine.load(id, s.l, s.r, s.rate);
         } catch { failed++; }
-        if (++done % 8 === 0) this.busy = `Wczytuję dźwięki… ${done}`;
+        if (++done % 8 === 0) this.busy = `${t('Loading sounds…')} ${done}`;
       }
     }));
     if (mine !== this.loadId) return;
     this.busy = '';
-    if (failed) this.say(`Nie udało się wczytać dźwięków: ${failed}`, true);
+    if (failed) this.say(t('Sounds that failed to load: {0}', failed), true);
   }
 
   // ── biblioteka ───────────────────────────────────────────
   async refresh(): Promise<void> {
     let own: Project[] = [];
-    try { own = await store.projects(); } catch (e) { this.say(`Biblioteka niedostępna: ${message(e)}`, true); }
+    try { own = await store.projects(); } catch (e) { this.say(t('Library unavailable: {0}', message(e)), true); }
     own.sort((a, b) => b.updated - a.updated);
     this.library = [...own, ...builtins()];
   }
@@ -238,7 +239,7 @@ class App {
     await this.loadSamples(this.project);
   }
   async create(): Promise<void> {
-    const p = newProject();
+    const p = newProject({ title: t('New project') });
     await store.save(p);
     await this.refresh();
     await this.open(p.id);
@@ -246,12 +247,12 @@ class App {
   async importFiles(files: File[]): Promise<void> {
     let last = '';
     for (const f of files) {
-      this.busy = `Importuję ${f.name}…`;
+      this.busy = t('Importing {0}…', f.name);
       try {
         const { project, files: samples, warnings } = await importSong(f.name, new Uint8Array(await f.arrayBuffer()));
         await store.saveAll(project, samples);
         last = project.id;
-        this.say(`Dodano „${project.title}”${warnings.length ? `. ${warnings.join('. ')}` : ''}`);
+        this.say(`${t('Added “{0}”', project.title)}${warnings.length ? `. ${warnings.join('. ')}` : ''}`);
       } catch (e) { this.say(`${f.name}: ${message(e)}`, true); }
     }
     this.busy = '';
@@ -274,7 +275,7 @@ class App {
     const m = new Map<string, Uint8Array>();
     for (const id of Object.keys(p.samples)) { const b = await store.sample(id); if (b) m.set(id, b); }
     const z = await exportLpad(p, m);
-    this.download(new Blob([z as Uint8Array<ArrayBuffer>]), `${p.title}.lpad`);
+    this.download(new Blob([z as Uint8Array<ArrayBuffer>]), `${tn(p.title)}.lpad`);
   }
   download(b: Blob, name: string): void {
     const a = document.createElement('a');
@@ -293,7 +294,7 @@ class App {
       this.redoStack = [];
     }
     if (this.project.source === 'builtin') {
-      this.project.id = uid(); this.project.source = 'own'; this.project.title += ' (moja wersja)';
+      this.project.id = uid(); this.project.source = 'own'; this.project.title = `${tn(this.project.title)} ${t('(my version)')}`;
       this.settings.current = this.project.id; this.saveSettings();
     }
     fn(this.project);
@@ -312,7 +313,7 @@ class App {
     clearTimeout(this.saveTimer); this.saveTimer = undefined;
     const p = $state.snapshot(this.project) as Project;
     this.library = this.library.some((x) => x.id === p.id) ? this.library.map((x) => (x.id === p.id ? p : x)) : [p, ...this.library];
-    store.save(p).catch((e) => this.say(`Nie udało się zapisać: ${message(e)}`, true));
+    store.save(p).catch((e) => this.say(t('Could not save: {0}', message(e)), true));
   }
   undo(): void { this.swap(this.undoStack, this.redoStack); }
   redo(): void { this.swap(this.redoStack, this.undoStack); }
@@ -342,7 +343,7 @@ class App {
   /** Wgrywa pliki na kolejne pady, zaczynając od wskazanego. */
   async dropFiles(key: string, files: File[]): Promise<void> {
     const audio = files.filter((f) => f.type.startsWith('audio/') || /\.(wav|mp3|ogg|flac|m4a|aac|opus|webm)$/i.test(f.name));
-    if (!audio.length) return this.say('To nie są pliki dźwiękowe', true);
+    if (!audio.length) return this.say(t('These are not sound files'), true);
     const [pg, r, c] = parseKey(key);
     const added: { key: string; pad: Pad; id: string; name: string }[] = [];
     for (let i = 0; i < audio.length && r * 8 + c + i < 64; i++) {
@@ -351,7 +352,7 @@ class App {
         const id = await this.addSample(new Uint8Array(await f.arrayBuffer()));
         const k = padKey(pg, at >> 3, at & 7);
         added.push({ key: k, id, name: f.name, pad: { ...(this.project.pads[k] ?? newPad()), name: f.name.replace(/\.\w+$/, ''), sounds: [{ kind: 'sample', id }], start: 0, end: 1 } });
-      } catch { this.say(`Nie da się odczytać pliku ${f.name}`, true); }
+      } catch { this.say(t('Cannot read the file {0}', f.name), true); }
     }
     if (added.length) this.edit((j) => { for (const a of added) { j.pads[a.key] = a.pad; j.samples[a.id] = a.name; } });
     this.selected = key;
@@ -465,7 +466,7 @@ class App {
   get practicing(): boolean { return this.playing && this.mode === 'practice'; }
   toggleSong(): void { if (this.playing) this.pause(); else this.play(); }
   play(): void {
-    if (!this.length) return this.say('Ten projekt nie ma jeszcze utworu. Nagraj go przyciskiem „Nagraj utwór”.');
+    if (!this.length) return this.say(t('This project has no song yet. Record one with “Record song”.'));
     if (this.position >= this.length - 0.01 || this.finished) this.position = 0;
     this.finished = false;
     if (this.view !== 'pads') this.view = 'pads';
@@ -536,10 +537,10 @@ class App {
   }
   private songDone(): void {
     this.playing = false; this.finished = true; this.position = this.length; this.leds.clear();
-    if (this.score) this.say(`Koniec! Trafienia: ${accuracy(this.score)}%, najdłuższa seria: ${this.score.best}`);
+    if (this.score) this.say(t('Finished! Accuracy: {0}%, longest streak: {1}', accuracy(this.score), this.score.best));
     if (this.inSetlist >= 0) {
       if (this.inSetlist + 1 < this.settings.setlist.length) void this.playSetlist(this.inSetlist + 1);
-      else { this.inSetlist = -1; this.say('Koniec kolejki'); }
+      else { this.inSetlist = -1; this.say(t('End of the queue')); }
     }
   }
   private practiceHit(key: string, pg: number, r: number, c: number): void {
@@ -575,7 +576,7 @@ class App {
     if (!item) { this.inSetlist = -1; return; }
     await this.open(item.project);
     this.inSetlist = i;
-    if (!this.length) { this.say(`„${this.project.title}” nie ma utworu, pomijam`); return this.playSetlist(i + 1); }
+    if (!this.length) { this.say(t('“{0}” has no song, skipping', tn(this.project.title))); return this.playSetlist(i + 1); }
     this.play();
   }
   /** Następny utwór: z kolejki, a bez niej z biblioteki. */
@@ -658,11 +659,11 @@ class App {
       } else if (open.has(id(e))) { events.push({ ...e, b: Math.max(0, e.b + open.get(id(e))!) % beats }); open.delete(id(e)); }
     }
     for (const k of open.keys()) { const on = events.findLast((e) => e.on && id(e) === k)!; events.push({ ...on, on: false, b: beats - 0.02 }); }
-    if (!events.some((e) => e.on)) { this.say('Nic nie zagrano, pętla nie powstała'); return; }
+    if (!events.some((e) => e.on)) { this.say(t('Nothing was played, no loop created')); return; }
     // Faza względem początku transportu
     const phase = this.recStart % beats;
     for (const e of events) e.b = (e.b + phase) % beats;
-    this.edit((p) => { p.loops.push({ id: uid(), name: `Pętla ${p.loops.length + 1}`, beats, events, mute: false }); });
+    this.edit((p) => { p.loops.push({ id: uid(), name: `Loop ${p.loops.length + 1}`, beats, events, mute: false }); });
   }
   private silenceLoop(l: Loop): void {
     for (const e of l.events) if (e.on) this.engine.post({ t: 'off', key: e.key ? 'pad:' + e.key : `key:${e.inst}:${e.note}` });
@@ -720,10 +721,10 @@ class App {
   private stopTake(): void {
     this.take = false;
     const first = this.takeEvents.find((e) => e.type === 'on');
-    if (!first) return this.say('Nic nie zagrano, utwór bez zmian');
+    if (!first) return this.say(t('Nothing was played, song unchanged'));
     const song = this.takeEvents.map((e) => ({ ...e, t: Math.max(0, e.t - first.t) }));
     this.edit((p) => { p.song = song; p.backing = []; delete p.midi; });
-    this.say('Utwór zapisany. Odtwórz go przyciskiem ▶');
+    this.say(t('Song saved. Play it with ▶'));
   }
   toggleWav(): void {
     this.wavRec = !this.wavRec;
@@ -733,7 +734,7 @@ class App {
   private wavChunk(l: Float32Array, r: Float32Array, done: boolean): void {
     this.wavL.push(l); this.wavR.push(r); this.wavTime += l.length / this.engine.rate;
     if (!done) return;
-    this.download(wav(this.wavL, this.wavR, this.engine.rate), `${this.project.title}.wav`);
+    this.download(wav(this.wavL, this.wavR, this.engine.rate), `${tn(this.project.title)}.wav`);
     this.wavL = []; this.wavR = [];
   }
 
@@ -888,10 +889,10 @@ class App {
 
   // ── MIDI ─────────────────────────────────────────────────
   async initMidi(): Promise<void> {
-    if (!navigator.requestMIDIAccess) { this.midiStatus = 'Ta przeglądarka nie obsługuje MIDI. Użyj Chrome, Edge lub aplikacji.'; return; }
+    if (!navigator.requestMIDIAccess) { this.midiStatus = 'This browser does not support MIDI. Use Chrome, Edge or the app.'; return; }
     try { this.midi = await navigator.requestMIDIAccess({ sysex: true }); }
     catch {
-      try { this.midi = await navigator.requestMIDIAccess(); } catch (e) { this.midiStatus = e instanceof DOMException && ['NotAllowedError', 'SecurityError'].includes(e.name) ? 'Brak zgody na dostęp do MIDI' : 'System nie udostępnia MIDI'; console.warn('MIDI', e); return; }
+      try { this.midi = await navigator.requestMIDIAccess(); } catch (e) { this.midiStatus = e instanceof DOMException && ['NotAllowedError', 'SecurityError'].includes(e.name) ? 'MIDI access was denied' : 'MIDI is not available on this system'; console.warn('MIDI', e); return; }
     }
     this.midi.onstatechange = () => this.scanMidi();
     this.scanMidi();
@@ -918,11 +919,11 @@ class App {
       try {
         for (const m of this.device?.init ?? []) out!.send(m);
         this.sent.fill(this.device && !this.device.rgb ? 0 : -1);
-      } catch (e) { this.out = null; this.say(`Nie udało się uruchomić Launchpada: ${message(e)}`, true); }
+      } catch (e) { this.out = null; this.say(t('Could not start the Launchpad: {0}', message(e)), true); }
     }
     this.device ??= input ? identify(input.name!) : null;
     this.deviceName = this.out && this.input ? this.device!.model : '';
-    this.midiStatus = this.deviceName || 'Launchpad niepodłączony';
+    this.midiStatus = this.deviceName || 'Launchpad not connected';
   }
   setMidiOut(id: string): void { this.settings.midiOut = id; this.saveSettings(); if (this.midi) this.scanMidi(); }
 }

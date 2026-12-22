@@ -6,7 +6,7 @@ export function parseMidi(data: Uint8Array): { tracks: MidiTrack[]; bpm: number;
   const tag = (o: number) => String.fromCharCode(...data.subarray(o, o + 4));
   let p = 0;
   if (tag(0) === 'RIFF') p = 20;
-  if (data.length < p + 14 || tag(p) !== 'MThd') throw new Error('To nie jest plik MIDI');
+  if (data.length < p + 14 || tag(p) !== 'MThd') throw new Error('This is not a MIDI file');
   const division = v.getUint16(p + 12);
   p += 8 + v.getUint32(p + 4);
   type Raw = { tick: number; track: number; order: number } & ({ k: 'tempo'; us: number } | { k: 'on' | 'off'; ch: number; note: number; vel: number } | { k: 'prog'; ch: number; prog: number });
@@ -40,7 +40,7 @@ export function parseMidi(data: Uint8Array): { tracks: MidiTrack[]; bpm: number;
           if (cmd === 9 && b > 0) raw.push({ ...base, k: 'on', ch, note: a, vel: b });
           else if (cmd === 8 || cmd === 9) raw.push({ ...base, k: 'off', ch, note: a, vel: 0 });
           else if (cmd === 12) raw.push({ ...base, k: 'prog', ch, prog: a });
-          else if (cmd < 8) throw new Error('Uszkodzony plik MIDI');
+          else if (cmd < 8) throw new Error('Damaged MIDI file');
         }
       }
       track++;
@@ -65,7 +65,7 @@ export function parseMidi(data: Uint8Array): { tracks: MidiTrack[]; bpm: number;
         const inst = e.ch === 9 ? 'drum' : gm(prog[e.ch]);
         const tk = `${e.track}/${e.ch}/${inst}`;
         let tr = tracks.get(tk);
-        if (!tr) tracks.set(tk, (tr = { id: tracks.size, name: names[e.track] || `Ścieżka ${tracks.size + 1}`, inst, notes: [] }));
+        if (!tr) tracks.set(tk, (tr = { id: tracks.size, name: names[e.track] || `Track ${tracks.size + 1}`, inst, notes: [] }));
         const list = held.get(hk) ?? [];
         list.push({ t: sec, vel: e.vel / 127, tr });
         held.set(hk, list);
@@ -78,7 +78,7 @@ export function parseMidi(data: Uint8Array): { tracks: MidiTrack[]; bpm: number;
   for (const [k, list] of held) for (const h of list) h.tr.notes.push({ t: h.t, dur: 0.5, note: +k.split('/')[2], vel: h.vel });
   const out = [...tracks.values()].filter((t) => t.notes.length);
   for (const t of out) t.notes.sort((a, b) => a.t - b.t || a.note - b.note);
-  if (!out.length) throw new Error('Plik MIDI nie zawiera nut');
+  if (!out.length) throw new Error('The MIDI file contains no notes');
   return { tracks: out, bpm: Math.round(6e7 / (firstTempo || 500000)), title: names[0] || '' };
 }
 
@@ -110,7 +110,7 @@ export function drumFor(note: number): string {
   return 'shaker';
 }
 
-const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'H'];
+const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const noteName = (n: number) => NAMES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
 export const hueColor = (h: number, l = 0.55): string => {
   const f = (n: number) => { const k = (n + h / 30) % 12; const a = 0.95 * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };

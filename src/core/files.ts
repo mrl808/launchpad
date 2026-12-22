@@ -1,5 +1,6 @@
 import { unzip, zip, strToU8, strFromU8, type AsyncZippable } from 'fflate';
 import { newProject, uid, type Project } from './types';
+import { t } from './i18n.svelte';
 import { midiProject } from './midi';
 import { decodeText, readUnipack, type Imported } from './unipack';
 
@@ -8,7 +9,7 @@ export async function importSong(name: string, data: Uint8Array): Promise<Import
   if (/\.midi?$/i.test(name)) return { project: midiProject(data, name), files: new Map(), warnings: [] };
   let total = 0;
   const entries = await new Promise<Record<string, Uint8Array>>((ok, no) =>
-    unzip(data, { filter: (f) => { total += f.originalSize; if (total > MAX) throw new Error('Archiwum jest za duże'); return true; } }, (e, r) => (e ? no(new Error('Nie da się otworzyć tego archiwum')) : ok(r))));
+    unzip(data, { filter: (f) => { total += f.originalSize; if (total > MAX) throw new Error('The archive is too large'); return true; } }, (e, r) => (e ? no(new Error('This archive cannot be opened')) : ok(r))));
   if (entries['project.json']) return readLpad(entries);
   return readUnipack(fixNames(entries, data), name.replace(/\.\w+$/, ''));
 }
@@ -33,12 +34,12 @@ function fixNames(entries: Record<string, Uint8Array>, data: Uint8Array): Record
 
 function readLpad(entries: Record<string, Uint8Array>): Imported {
   const j = JSON.parse(strFromU8(entries['project.json']));
-  if (j.format !== 'launchpad-studio' || typeof j.project !== 'object') throw new Error('Nieznany format projektu');
-  if (j.version > 1) throw new Error('Projekt zapisano w nowszej wersji programu');
+  if (j.format !== 'launchpad-studio' || typeof j.project !== 'object') throw new Error('Unknown project format');
+  if (j.version > 1) throw new Error('The project was saved in a newer version of the program');
   const project: Project = newProject({ ...j.project, id: uid(), source: 'own' });
   const files = new Map<string, Uint8Array>();
   for (const [id, path] of Object.entries(j.files as Record<string, string>)) if (entries[path]) files.set(id, entries[path]);
-  return { project, files, warnings: files.size < Object.keys(j.files).length ? ['Brakuje części sampli'] : [] };
+  return { project, files, warnings: files.size < Object.keys(j.files).length ? [t('Some samples are missing')] : [] };
 }
 
 export function exportLpad(project: Project, samples: Map<string, Uint8Array>): Promise<Uint8Array> {

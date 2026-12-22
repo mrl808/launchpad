@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, tn } from '../core/i18n.svelte';
   import { app } from '../core/app.svelte';
   import { songLength, type Project } from '../core/types';
   let tab = $state<'songs' | 'queue'>('songs');
@@ -6,10 +7,10 @@
   let input = $state<HTMLInputElement>()!;
   let confirmId = $state('');
   let drag = $state(-1);
-  const KIND = { own: 'projekt', builtin: 'wbudowany', unipack: 'UniPack', midi: 'MIDI' };
+  const KIND = $derived({ own: t('project'), builtin: t('built-in'), unipack: 'UniPack', midi: 'MIDI' });
   const time = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  const meta = (p: Project) => [p.author, KIND[p.source], songLength(p) ? time(songLength(p)) : ''].filter(Boolean).join(', ');
-  const shown = $derived(app.library.filter((p) => `${p.title} ${p.author}`.toLowerCase().includes(query.toLowerCase())));
+  const meta = (p: Project) => [t(p.author), KIND[p.source], songLength(p) ? time(songLength(p)) : ''].filter(Boolean).join(', ');
+  const shown = $derived(app.library.filter((p) => `${tn(p.title)} ${t(p.author)}`.toLowerCase().includes(query.toLowerCase())));
   const queue = $derived(app.settings.setlist.map((s) => ({ ...s, p: app.library.find((x) => x.id === s.project) })));
   function move(from: number, to: number): void {
     if (from < 0 || to < 0 || to >= queue.length || from === to) return;
@@ -32,43 +33,43 @@
 </script>
 
 <div class="seg">
-  <button class:on={tab === 'songs'} onclick={() => (tab = 'songs')}>Utwory</button>
-  <button class:on={tab === 'queue'} onclick={() => (tab = 'queue')}>Kolejka ({queue.length})</button>
+  <button class:on={tab === 'songs'} onclick={() => (tab = 'songs')}>{t('Songs')}</button>
+  <button class:on={tab === 'queue'} onclick={() => (tab = 'queue')}>{t('Queue')} ({queue.length})</button>
 </div>
 
 {#if tab === 'songs'}
   <div class="row">
-    <button class="grow" onclick={() => input.click()}>Importuj utwór</button>
-    <button onclick={() => app.create()}>Nowy</button>
+    <button class="grow" onclick={() => input.click()}>{t('Import song')}</button>
+    <button onclick={() => app.create()}>{t('New')}</button>
   </div>
   <input bind:this={input} type="file" hidden multiple accept=".zip,.uni,.mid,.midi,.lpad" onchange={(e) => { void app.importFiles([...(e.currentTarget.files ?? [])]); e.currentTarget.value = ''; }} />
-  <input type="text" placeholder="Szukaj" aria-label="Szukaj utworu" bind:value={query} />
+  <input type="text" placeholder={t('Search')} aria-label={t('Search songs')} bind:value={query} />
   <ul>
     {#each shown as p (p.id)}
       <li class:cur={p.id === app.project.id}>
-        <button class="quiet item grow" onclick={() => app.open(p.id)} ondblclick={() => app.play()}><strong class="cut">{p.id === app.project.id ? app.project.title : p.title}</strong><small class="cut">{meta(p)}</small></button>
-        <button class="quiet" title="Dodaj do kolejki" aria-label="Dodaj {p.title} do kolejki" onclick={() => { app.enqueue(p.id); app.say(`Dodano do kolejki: ${p.title}`); }}>+</button>
+        <button class="quiet item grow" onclick={() => app.open(p.id)} ondblclick={() => app.play()}><strong class="cut">{tn(p.id === app.project.id ? app.project.title : p.title)}</strong><small class="cut">{meta(p)}</small></button>
+        <button class="quiet" title={t('Add to queue')} aria-label={t('Add {0} to queue', tn(p.title))} onclick={() => { app.enqueue(p.id); app.say(t('Added to queue: {0}', tn(p.title))); }}>+</button>
         {#if p.source !== 'builtin'}
-          <button class="quiet" class:danger={confirmId === p.id} title="Usuń" aria-label="Usuń {p.title}" onblur={() => (confirmId = '')} onclick={() => { if (confirmId === p.id) void app.remove(p.id); else confirmId = p.id; }}>{confirmId === p.id ? 'Usunąć?' : '×'}</button>
+          <button class="quiet" class:danger={confirmId === p.id} title={t('Delete')} aria-label={`${t('Delete')} ${tn(p.title)}`} onblur={() => (confirmId = '')} onclick={() => { if (confirmId === p.id) void app.remove(p.id); else confirmId = p.id; }}>{confirmId === p.id ? t('Delete?') : '×'}</button>
         {/if}
       </li>
-    {:else}<li class="muted">Nic nie pasuje do „{query}”</li>{/each}
+    {:else}<li class="muted">{t('Nothing matches “{0}”', query)}</li>{/each}
   </ul>
-  <p class="muted hint">Obsługiwane pliki: UniPack (.zip), MIDI (.mid) i projekty .lpad. Możesz je też upuścić na okno.</p>
+  <p class="muted hint">{t('Supported files: UniPack (.zip), MIDI (.mid) and .lpad projects. You can also drop them on the window.')}</p>
 {:else}
   <div class="row">
-    <button class="go grow" disabled={!queue.length} onclick={() => { app.gesture(); void app.playSetlist(0); }}>Graj po kolei</button>
-    <button disabled={queue.length < 2} onclick={shuffle}>Losuj</button>
+    <button class="go grow" disabled={!queue.length} onclick={() => { app.gesture(); void app.playSetlist(0); }}>{t('Play in order')}</button>
+    <button disabled={queue.length < 2} onclick={shuffle}>{t('Shuffle')}</button>
   </div>
   <ul>
     {#each queue as q, i (q.id)}
       <li class:cur={i === app.inSetlist} draggable="true" ondragstart={() => (drag = i)} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); e.stopPropagation(); move(drag, i); drag = -1; }}>
-        <button class="quiet item grow" onclick={() => { app.gesture(); void app.playSetlist(i); }}><strong class="cut">{i + 1}. {q.p?.title ?? 'Usunięty utwór'}</strong></button>
-        <button class="quiet" disabled={i === 0} aria-label="Przesuń wyżej" onclick={() => move(i, i - 1)}>↑</button>
-        <button class="quiet" disabled={i === queue.length - 1} aria-label="Przesuń niżej" onclick={() => move(i, i + 1)}>↓</button>
-        <button class="quiet" aria-label="Usuń z kolejki" onclick={() => removeAt(i)}>×</button>
+        <button class="quiet item grow" onclick={() => { app.gesture(); void app.playSetlist(i); }}><strong class="cut">{i + 1}. {q.p ? tn(q.p.title) : t('Deleted song')}</strong></button>
+        <button class="quiet" disabled={i === 0} aria-label={t('Move up')} onclick={() => move(i, i - 1)}>↑</button>
+        <button class="quiet" disabled={i === queue.length - 1} aria-label={t('Move down')} onclick={() => move(i, i + 1)}>↓</button>
+        <button class="quiet" aria-label={t('Remove from queue')} onclick={() => removeAt(i)}>×</button>
       </li>
-    {:else}<li class="muted">Kolejka jest pusta. Dodaj utwory przyciskiem + na liście.</li>{/each}
+    {:else}<li class="muted">{t('The queue is empty. Add songs with the + button in the list.')}</li>{/each}
   </ul>
 {/if}
 

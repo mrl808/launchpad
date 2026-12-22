@@ -1,1 +1,1 @@
-export const INST_NAMES = ['Pianino', 'Pianino elektryczne', 'Organy', 'Smyczki', 'Bas', 'Lead', 'Pluck', 'Dzwonki'];
+export const INST_NAMES = ['Piano', 'Electric piano', 'Organ', 'Strings', 'Bass', 'Lead', 'Pluck', 'Bells'];

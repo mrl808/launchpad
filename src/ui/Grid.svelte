@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { t, tn } from '../core/i18n.svelte';
   import { onMount } from 'svelte';
   import { app } from '../core/app.svelte';
   import { FLASH } from '../midi/launchpad';
   import { padKey } from '../core/types';
 
-  const TOP = ['▶', '●', '⏭', '■', 'Pady', 'Sekw.', 'Klaw.', 'Mikser'];
-  const TOP_NAMES = ['Graj lub wstrzymaj utwór', 'Nagraj pętlę', 'Następny utwór', 'Zatrzymaj wszystko', 'Widok padów', 'Widok sekwencera', 'Widok klawiszy', 'Widok miksera'];
+  const TOP = $derived(['▶', '●', '⏭', '■', t('Pads'), t('Seq.'), t('Keyb.'), t('Mix')]);
+  const TOP_NAMES = $derived([t('Play or pause song'), t('Record loop'), t('Next song'), t('Stop everything'), t('Pad view'), t('Sequencer view'), t('Keys view'), t('Mixer view')]);
   let cells: HTMLElement[] = [];
   let over = $state('');
   const held = new Map<number, number>();
@@ -13,10 +14,10 @@
   onMount(() => {
     const last = new Int32Array(81).fill(-1);
     let id = 0;
-    const draw = (t: number) => {
+    const draw = (ms: number) => {
       for (let i = 0; i < 81; i++) {
         let v = app.frame[i];
-        if (v & FLASH) v = t % 400 < 200 ? v & 0xffffff : 0;
+        if (v & FLASH) v = ms % 400 < 200 ? v & 0xffffff : 0;
         if (v === last[i] || !cells[i]) continue;
         last[i] = v;
         const r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
@@ -36,17 +37,17 @@
 
   function side(r: number): string {
     if (app.view === 'pads') return 'ABCDEFGH'[r];
-    if (app.view === 'keys') return ['Pian', 'E-P', 'Org', 'Smy', 'Bas', 'Lead', 'Pluk', 'Dzw'][r];
+    if (app.view === 'keys') return [t('Pno'), 'E-P', t('Org'), t('Str'), t('Bass'), 'Lead', t('Pluck'), t('Bell')][r];
     if (app.view === 'mixer') return 'M' + (r + 1);
     return r < 4 ? `${r * 8 + 1}–${r * 8 + 8}` : 'P' + (r - 3);
   }
-  const sideName = (r: number) => app.view === 'pads' ? `Strona ${'ABCDEFGH'[r]}` : app.view === 'mixer' ? `Wycisz kanał ${r + 1}` : app.view === 'keys' ? `Brzmienie ${r + 1}` : r < 4 ? `Kroki ${side(r)}` : `Wzór ${r - 3}`;
+  const sideName = (r: number) => app.view === 'pads' ? t('Page {0}', 'ABCDEFGH'[r]) : app.view === 'mixer' ? t('Mute channel {0}', r + 1) : app.view === 'keys' ? t('Sound {0}', r + 1) : r < 4 ? t('Steps {0}', side(r)) : t('Pattern {0}', r - 3);
   function text(i: number): string {
     const r = Math.floor(i / 9) - 1, c = i % 9;
     if (r < 0) return TOP[c];
     if (c === 8) return side(r);
-    if (app.view === 'pads') return app.project.pads[padKey(app.page, r, c)]?.name ?? '';
-    if (app.view === 'keys') return app.noteLabel(r, c);
+    if (app.view === 'pads') return tn(app.project.pads[padKey(app.page, r, c)]?.name ?? '');
+    if (app.view === 'keys') return tn(app.noteLabel(r, c));
     if (app.view === 'mixer') return r === 7 ? String(c + 1) : '';
     return '';
   }

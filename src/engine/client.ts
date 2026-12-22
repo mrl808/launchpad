@@ -77,7 +77,7 @@ export class EngineClient {
       this.rate = ctx.sampleRate;
       this.attach((m) => node.port.postMessage(m));
       void ctx.resume();
-      this.info = { api: 'web', name: 'Domyślne wyjście systemu', rate: ctx.sampleRate, latencyMs: ((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000 };
+      this.info = { api: 'web', name: 'System default output', rate: ctx.sampleRate, latencyMs: ((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000 };
     } else {
       const s = await this.request<NativeStatus>({ host: 'open', api: cfg.api, name: cfg.name, frames: cfg.frames, queue: cfg.queue }, 'opened');
       this.rate = s.rate;
@@ -105,7 +105,7 @@ export class EngineClient {
   private async connect(): Promise<MessagePort> {
     if (this.port) return this.port;
     const port = await new Promise<MessagePort>((resolve, reject) => {
-      const timer = setTimeout(() => { removeEventListener('message', on); reject(new Error('Proces dźwięku nie odpowiada')); }, 8000);
+      const timer = setTimeout(() => { removeEventListener('message', on); reject(new Error('The audio process is not responding')); }, 8000);
       const on = (e: MessageEvent) => {
         if (e.source !== window || e.data !== 'engine-port') return;
         clearTimeout(timer); removeEventListener('message', on); resolve(e.ports[0]);
@@ -117,8 +117,8 @@ export class EngineClient {
       const m = e.data;
       if (m.t === 'died') {
         this.port = null; this.send = null;
-        this.pending?.reject(new Error('Sterownik zamknął proces dźwięku')); this.pending = null;
-        this.onNativeError('Sterownik dźwięku przestał działać');
+        this.pending?.reject(new Error('The driver closed the audio process')); this.pending = null;
+        this.onNativeError('The audio driver stopped working');
       } else if (m.t === 'error') {
         if (this.pending) { this.pending.reject(new Error(m.message)); this.pending = null; } else this.onNativeError(m.message);
       } else if (this.pending && m.t === this.pending.want) { this.pending.resolve(m); this.pending = null; }
@@ -130,7 +130,7 @@ export class EngineClient {
   private async request<T>(msg: object, want: string): Promise<T> {
     const port = await this.connect();
     return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => { this.pending = null; reject(new Error('Sterownik nie odpowiada')); }, 15000);
+      const timer = setTimeout(() => { this.pending = null; reject(new Error('The driver is not responding')); }, 15000);
       this.pending = { want, resolve: (v) => { clearTimeout(timer); resolve(v); }, reject: (e) => { clearTimeout(timer); reject(e); } };
       port.postMessage(msg);
     });
