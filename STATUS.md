@@ -36,7 +36,8 @@ Opis funkcji i budowy kodu: `README.md`.
 
 ## Do zrobienia
 
-1. **Wydanie 0.9.3** zlecone 22.12.2026 (przebieg 51096392712, `master` = `91985f0`); sprawdzić, czy jest w Releases. 0.9.2 wyszło tego samego dnia.
+1. **Scalić gałąź `claude/nice-goodall-dnajn1` do `master`**: użytkownik chce to zrobić w sesji w VS Code. Są na niej poprawka ASIO
+   (potwierdzona na sprzęcie), nowe adresy i zgoda na skrypty npm. Potem zapytać o wydanie 0.9.4. Wydane są 0.9.0–0.9.3.
    Gdy GitHub nie przydzieli Maca („not acquired by Runner”): `gh api -X POST …/runs/{id}/rerun-failed-jobs`.
    Następne wydania tylko na prośbę użytkownika: `npm version patch --no-git-tag-version`, scalenie do `master`,
    workflow `build.yml` z `publish=true`. Wersja 1.0.0 dopiero po udanych testach z punktów 2 i 3.
@@ -47,9 +48,8 @@ Opis funkcji i budowy kodu: `README.md`.
    strona `https://github.com/mrl808/launchpad-studio/releases`, tematy launchpad, novation, midi, asio, unipack, sequencer, looper, music, electron, svelte.
 2. **Test na prawdziwym sprzęcie** (Windows, Launchpad Mini, 22.12.2026): diody, gra, ASIO i aktualizacja 0.9.x → 0.9.3 działają.
    W 0.9.3 kilka zmian karty w panelu sterownika pod rząd (ponad 3 w 20 s) program brał za awarię i przechodził na wyjście systemowe.
-   Na gałęzi: awaria to dopiero 5 przerw krótszych niż 2 s, a potem program sam wraca do karty (`recover`, `comeBack` w `app.svelte.ts`).
+   Poprawione na gałęzi i potwierdzone na sprzęcie: awaria to dopiero 5 przerw krótszych niż 2 s, a potem program sam wraca do karty (`recover`, `comeBack` w `app.svelte.ts`).
    Zostało do sprawdzenia:
-   - ta poprawka na sprzęcie (`npm run app`),
    - czy przy ASIO nic nie trzeszczy i przy jakim buforze, nagrywanie z wejścia ASIO,
    - klawiatura MIDI i malowanie świateł z Launchpada, miganie,
    Użytkownik przenosi się do VS Code na Windowsie, żeby testować z Claude na miejscu (`npm run app`); pady naciska i słucha sam.
