@@ -73,11 +73,13 @@ Wersje `0.x` są testowe, `1.0.0` będzie pierwszą sprawdzoną na sprzęcie. No
 
 1. Opisz zmiany na górze `CHANGELOG.md` pod nagłówkiem `## Unreleased`.
 2. `npm version patch` (poprawki, 0.9.0 → 0.9.1) albo `npm version minor` (nowe funkcje, 0.9.0 → 0.10.0).
-   Polecenie uruchamia testy, wpisuje numer i datę do `CHANGELOG.md` i tworzy commit oraz tag.
-3. Opublikuj wydanie na GitHubie z tagiem `vX.Y.Z` i wszystkimi plikami z przebiegu *Actions*: `Setup`, `Portable`, `latest.yml` i `*.blockmap`.
+   Polecenie uruchamia testy, wpisuje numer i datę do `CHANGELOG.md` i tworzy commit.
+3. Wyślij zmiany na `master` (tag utworzy wydanie). Na GitHubie wybierz *Actions → Aplikacja Windows → Run workflow*,
+   zaznacz publikację i uruchom. Po udanych testach pliki same trafią do *Releases*. Bez zaznaczenia nic się nie publikuje.
 
-Program sprawdza wydania przy starcie i po kliknięciu *Ustawienia → Sprawdź aktualizacje*. Wersja z instalatora aktualizuje się sama
-po potwierdzeniu, przenośna otwiera stronę pobierania. Bez wyższego numeru wersji i pliku `latest.yml` aktualizacja się nie pojawi.
+Program sprawdza wydania przy starcie i po kliknięciu *Ustawienia → Sprawdź aktualizacje*. Gdy przy starcie jest nowa wersja, pyta:
+*Tak*, *Później* (zapyta przy następnym starcie) albo *Nie pytaj ponownie* (przywrócisz to w ustawieniach). Wersja z instalatora aktualizuje się sama
+po zgodzie, przenośna otwiera stronę pobierania. Bez wyższego numeru wersji i pliku `latest.yml` aktualizacja się nie pojawi.
 
 ## Budowa
 

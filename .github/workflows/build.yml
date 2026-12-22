@@ -3,6 +3,11 @@ on:
   push:
     branches: [master, 'claude/**']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Opublikuj wydanie z numerem z package.json (tylko z master)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -12,6 +17,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
+      - name: Sprawdź, czy tę wersję można wydać
+        if: inputs.publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/master ] || { echo "::error::Wydania robi się tylko z gałęzi master"; exit 1; }
+          node tools/notes.mjs
+          v=$(node -p "require('./package.json').version")
+          if git ls-remote --exit-code --tags origin "refs/tags/v$v"; then echo "::error::Wersja $v już jest wydana. Najpierw podnieś numer: npm version patch"; exit 1; fi
       - run: npm ci
       - run: npm test
       - run: npm run check
@@ -33,3 +48,22 @@ jobs:
             release/latest.yml
             release/*.blockmap
           if-no-files-found: error
+  release:
+    if: inputs.publish && github.ref == 'refs/heads/master'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: Launchpad-Studio-Windows, path: files }
+      - name: Opublikuj wydanie
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          node tools/notes.mjs > notes.md
+          test -f files/latest.yml
+          case "$v" in 0.*|*-*) pre=--prerelease ;; *) pre= ;; esac
+          gh release create "v$v" files/* --target "$GITHUB_SHA" --title "Launchpad Studio $v" --notes-file notes.md $pre

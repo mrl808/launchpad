@@ -28,10 +28,9 @@ Opis funkcji i budowy kodu: `README.md`.
 
 ## Do zrobienia
 
-1. **Wydanie testowe 0.9.0** (pre-release), ze „Studiem”. Tag `v0.9.0` z `master`, pliki `Setup` i `Portable` z najnowszego udanego przebiegu Actions na `master`.
-   Publikuje użytkownik ręcznie: https://github.com/mrl808/launchpad/releases/new?tag=v0.9.0
-   Sesje w chmurze dostają 403 przy tworzeniu wydań, a sieć blokuje pobranie artefaktu (`productionresultssa7.blob.core.windows.net`).
-   Aktualizacje w programie zadziałają tylko wtedy, gdy w wydaniu są też `latest.yml` i `*.blockmap` z tego samego artefaktu.
+1. **Wydanie testowe 0.9.0** (pre-release) z `master`: Actions → „Aplikacja Windows” → Run workflow, zaznaczona publikacja.
+   Workflow sam buduje, sprawdza i wrzuca pliki do Releases. Użytkownik chce to uruchamiać na polecenie; publikować tylko, gdy o to poprosi.
+   Bezpośrednie tworzenie wydań z sesji w chmurze zwraca 403. Sieć blokuje pobranie artefaktu (`productionresultssa7.blob.core.windows.net`).
    Wersja 1.0.0 dopiero po udanych testach z punktów 2 i 3.
 2. **Test na prawdziwym sprzęcie**, najlepiej przed wydaniem:
    - czy program uruchamia się na Windowsie i wykrywa Launchpada,
@@ -81,4 +80,5 @@ npx vite preview --port 4173   # w osobnym terminalu, potem:
 node tests/e2e/app.cjs         # cały scenariusz z udawanym Launchpadem (wymaga playwright)
 node tests/e2e/take.cjs        # nagranie i odtworzenie utworu, klawiatura, zmiana języka
 node tests/e2e/studio.cjs      # MP3/WAV, nauka, oś czasu, światła, eksport, gry; argument: katalog na zrzuty
+node tests/e2e/update.cjs      # pytanie o aktualizację przy starcie, z udawanym Electronem
 ```

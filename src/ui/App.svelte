@@ -9,6 +9,7 @@
   import Panels from './Panels.svelte';
   import Live from './Live.svelte';
   import Settings from './Settings.svelte';
+  import UpdateDialog from './UpdateDialog.svelte';
   import ExportDialog from './ExportDialog.svelte';
   import LightsPanel from './LightsPanel.svelte';
   import Timeline from './Timeline.svelte';
@@ -126,6 +127,7 @@
 {#snippet play(text: string, icon: IconName)}<button class="play" aria-label={text} title={text} disabled={!app.length} onclick={() => app.toggleSong()}><Icon name={icon} /></button>{/snippet}
 <div class="toasts" role="status">{#if app.busy}<div>{app.busy}</div>{/if}{#if app.toast}<div class:error={app.toast.error}>{app.toast.text}</div>{/if}</div>
 <Settings bind:dialog />
+<UpdateDialog />
 <ExportDialog bind:dialog={saver} />
 
 <style>

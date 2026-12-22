@@ -41,7 +41,7 @@ ipcMain.on('update-check', () => {
   autoUpdater.checkForUpdates().catch(() => tell({ state: 'error' }));
 });
 ipcMain.on('update-install', () => {
-  if (update.state === 'ready') autoUpdater.quitAndInstall();
+  if (update.state === 'ready') autoUpdater.quitAndInstall(true, true); // bez pytań instalatora, potem program wstaje sam
   else if (portable) void shell.openExternal(PAGE);
   else if (update.state === 'available') { tell({ state: 'loading', done: 0 }); autoUpdater.downloadUpdate().catch(() => tell({ state: 'error' })); }
 });

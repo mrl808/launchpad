@@ -261,12 +261,23 @@ class App {
 
   // ── aktualizacje ─────────────────────────────────────────
   update = $state.raw<UpdateInfo | null>(null);
+  /** Otwarte pytanie o aktualizację przy starcie. */
+  askUpdate = $state(false);
   private initUpdates(): void {
     const u = window.desktop?.updates;
     if (!u) return;
-    u.listen((x) => { if (x.state === 'available' && this.update?.state !== 'available') this.say(t('Version {0} is available. You can install it in the settings.', x.next ?? '')); this.update = x; });
-    if (this.settings.updates) u.check();
+    let starting = false;
+    u.listen((x) => {
+      if (x.state === 'available' && starting) this.askUpdate = true;
+      if (x.state === 'ready' && this.update?.state !== 'ready' && !this.askUpdate) this.say(t('The update is ready. Install it in the settings.'));
+      if (x.state !== 'checking' && x.state !== 'idle') starting = false;
+      this.update = x;
+    });
+    // po ekranie startowym, żeby pytanie go nie zasłoniło
+    if (this.settings.updates) setTimeout(() => { starting = true; u.check(); }, 2000);
   }
+  /** „Nie pytaj ponownie”: wraca się do tego przełącznikiem w ustawieniach. */
+  muteUpdates(): void { this.askUpdate = false; this.settings.updates = false; this.saveSettings(); this.say(t('You can turn this back on in the settings.')); }
   checkUpdate(): void { window.desktop?.updates?.check(); }
   installUpdate(): void { window.desktop?.updates?.install(); }
 
