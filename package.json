@@ -98,6 +98,7 @@
       ]
     },
     "pacman": {
+      "afterInstall": "build/arch-after-install.sh",
       "depends": [
         "gtk3",
         "nss",
