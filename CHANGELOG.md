@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.4 (2026-12-22)
 
 - VST3 plugins on Windows: instruments on pads, keys and in the sequencer, effects on a channel or on everything, with their own windows. They also play in exported MP3, WAV and UniPack files
 - Plugins need a chosen sound card (Windows or ASIO). A plugin that crashes is turned off and the sound comes back
