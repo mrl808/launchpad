@@ -1,13 +1,13 @@
 import { EngineClient, type OutputDevice, type SoundApi, type UpdateInfo } from '../engine/client';
 import { DEFAULT_FX } from '../engine/dsp';
-import { KIT, renderDrum } from '../engine/drums';
-import { INSTRUMENTS, type EngineIn, type Fx } from '../engine/protocol';
+import { ACOUSTIC, bufferOf, electronic, fileOf, kitIds, spare, zoneIds } from '../engine/instruments';
+import { INSTRUMENTS, type BuiltIn, type EngineIn, type Fx, type Instrument, type PluginEvent, type PluginFile, type PluginSpec } from '../engine/protocol';
 import { FLASH, identify, rankPort, type Device } from '../midi/launchpad';
 import { Background, analyze } from './background';
 import { autoSong } from './autosong';
 import { exportLpad, importSong } from './files';
 import { wav } from './wav';
-import { drawShow, newGame, type Game, type GameId, type Show } from './games';
+import { drawShow, GAME_ORDER, newGame, type Game, type GameId, type Show } from './games';
 import { message, t, tn } from './i18n.svelte';
 import { LedPlayer, rgb, scale } from './leds';
 import { LightEditor } from './lighteditor.svelte';
@@ -19,7 +19,8 @@ import { builtins } from './songs';
 import { store, type Settings } from './storage';
 import { stretch } from './stretch';
 import { exportUnipack } from './unipack';
-import { cell, LEVELS, newPad, newProject, padCell, padKey, parseKey, songLength, uid, type BackingNote, type Level, type Loop, type LoopEvent, type Pad, type PadSound, type Project, type SongEvent } from './types';
+import { INST_NAMES } from '../ui/names';
+import { cell, LEVELS, newPad, newProject, padCell, padKey, parseKey, songLength, uid, type BackingNote, type Level, type Loop, type LoopEvent, type Pad, type PadSound, type Plugin, type Project, type SongEvent } from './types';
 
 export type View = 'pads' | 'song' | 'seq' | 'keys' | 'mixer' | 'games';
 export type ExportKind = 'lpad' | 'unipack' | 'wav' | 'mp3';
@@ -81,7 +82,12 @@ class App {
   wavTime = $state(0);
 
   // klawisze
-  inst = $state(0);
+  private picked = $state(0);
+  get inst(): number { return Math.min(this.picked, this.instruments.length - 1); }
+  set inst(i: number) { this.picked = i; void this.loadBuiltIn(zoneIds(this.instruments[this.inst])); }
+  /** instrumenty z programu, a za nimi te z wtyczek */
+  get instruments(): Instrument[] { return [...INSTRUMENTS, ...(this.project.plugins ?? []).filter((p) => p.kind === 'inst').map((p): Instrument => `vst:${p.id}`)]; }
+  instName(i: Instrument): string { return i.startsWith('vst:') ? this.project.plugins?.find((p) => p.id === i.slice(4))?.name ?? '' : t(INST_NAMES[INSTRUMENTS.indexOf(i as BuiltIn)]); }
   root = $state(0);
   scaleId = $state('minor');
   octave = $state(3);
@@ -166,6 +172,8 @@ class App {
     this.engine.onEnd = (key) => this.voiceEnded(key);
     this.engine.onRec = (l, r, done) => this.wavChunk(l, r, done);
     this.engine.onNativeError = (m) => void this.recover(m);
+    this.engine.onPlugin = (m) => this.pluginEvent(m);
+    this.engine.onCrash = (id) => this.pluginCrash(id);
     await this.refresh();
     const first = this.library.find((p) => p.id === this.settings.current) ?? this.library[0];
     this.use(first);
@@ -184,6 +192,7 @@ class App {
     for (const e of ['pointerdown', 'keydown', 'wheel']) addEventListener(e, () => this.touch(), { capture: true, passive: true });
     addEventListener('beforeunload', () => { this.flushSave(); for (const m of this.device?.exit ?? []) this.out?.send(m); });
     await this.loadSamples(this.project);
+    this.inst = this.picked;
   }
 
   say(text: string, error = false): void {
@@ -322,10 +331,35 @@ class App {
   /** Czeka, aż wszystkie dźwięki otwartego utworu będą w pamięci. */
   private async loaded(): Promise<void> {
     for (let w: Promise<void> | null = null; w !== this.loading;) { w = this.loading; await w; }
+    await this.loadUsed(this.project);
     this.syncTempo();
+  }
+  /** Nagrania instrumentów z programu wczytują się dopiero, gdy są potrzebne, i zostają w pamięci. */
+  private built = new Map<string, Promise<void>>();
+  private loadBuiltIn(ids: Iterable<string>): Promise<unknown> {
+    return Promise.all([...new Set(ids)].map((id) => {
+      let x = this.built.get(id);
+      if (!x) {
+        x = fetch('./' + fileOf(id)).then(async (r) => {
+          if (!r.ok) throw new Error(r.statusText);
+          const s = await this.decode(new Uint8Array(await r.arrayBuffer()));
+          this.engine.load(id, s.l, s.r, s.rate);
+        }).catch(() => { this.built.delete(id); }); // zagra synteza, a następnym razem spróbujemy znowu
+        this.built.set(id, x);
+      }
+      return x;
+    }));
+  }
+  private loadUsed(p: Project): Promise<unknown> {
+    const inst = new Set<Instrument>(), ids: string[] = [];
+    for (const s of [...Object.values(p.pads).flatMap((x) => x.sounds), ...p.seq.tracks.map((x) => x.sound)]) if (s.kind === 'synth') inst.add(s.inst); else if (s.id.startsWith(ACOUSTIC)) ids.push(s.id);
+    for (const n of p.backing) if (n.inst !== 'drum') inst.add(n.inst); else if (p.kit && !ids.includes(kitIds()[0])) ids.push(...kitIds());
+    for (const l of p.loops) for (const e of l.events) if (e.inst) inst.add(e.inst);
+    return this.loadBuiltIn([...ids, ...[...inst].flatMap(zoneIds)]);
   }
   private async readSamples(p: Project): Promise<void> {
     const mine = ++this.loadId;
+    void this.loadUsed(p);
     const ids = new Set<string>(Object.keys(p.samples));
     for (const pad of Object.values(p.pads)) for (const s of pad.sounds) if (s.kind === 'sample') ids.add(s.id);
     for (const t of p.seq.tracks) if (t.sound.kind === 'sample') ids.add(t.sound.id);
@@ -421,6 +455,8 @@ class App {
     this.length = songLength(this.project);
     this.undoStack = []; this.redoStack = []; this.canUndo = this.canRedo = false;
     this.pushChannels();
+    for (const x of this.project.plugins ?? []) if (x.state) this.pluginStates.set(`${p.id}/${x.id}`, x.state);
+    this.syncPlugins();
     this.settings.current = p.id; this.saveSettings();
   }
   async open(id: string): Promise<void> {
@@ -497,7 +533,7 @@ class App {
     if (this.exporting) return;
     const progress = (done: number) => { if (this.cancelled) throw new Error('Cancelled'); this.exporting = { kind, done }; };
     this.cancelled = false; progress(0);
-    const job = (this.job = new Background());
+    const job = (this.job = new Background(this.hasPlugins && (kind === 'unipack' || kind === 'wav' || kind === 'mp3') ? $state.snapshot(this.pluginSpecs()) : []));
     try {
       // bez tego plik zapisany tuż po otwarciu utworu byłby niemy
       await this.loaded(); progress(0);
@@ -535,8 +571,9 @@ class App {
   private bufsFor(msgs: EngineIn[]): Map<string, Buf> {
     const out = new Map<string, Buf>();
     for (const m of msgs) {
-      if (m.t !== 'trig' || m.src.kind !== 'sample' || out.has(m.src.id)) continue;
-      const id = m.src.id, b = this.engine.get(id) ?? (id.startsWith('kit:') ? { l: renderDrum(id.slice(4) as (typeof KIT)[number], 48000), r: null, rate: 48000 } : undefined);
+      const id = m.t === 'trig' && bufferOf(m);
+      if (!id || out.has(id)) continue;
+      const b = this.engine.get(id) ?? (id.startsWith('kit:') ? electronic(spare(id)) : undefined);
       if (b) out.set(id, b);
     }
     return out;
@@ -549,11 +586,95 @@ class App {
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
 
+  // ── wtyczki VST3 ─────────────────────────────────────────
+  readonly hasPlugins = !!window.desktop?.vst;
+  pluginStatus = $state<Record<string, { state: 'loading' | 'ready' | 'failed' | 'missing' | 'blocked'; message?: string }>>({});
+  scanning = $state(false);
+  /** Ustawienia wtyczek z tej sesji. Nie ma ich w historii cofania: bywają duże, a wtyczka i tak gra na bieżących. */
+  private pluginStates = new Map<string, string>();
+  /** wtyczki, które zabiły proces dźwięku; do ponowienia ręcznie */
+  private blocked = new Set<string>();
+  private pluginKey = '';
+  private crashed = -Infinity;
+  private pluginSpecs(): PluginSpec[] {
+    return (this.project.plugins ?? []).flatMap((p) => {
+      const f = this.settings.vst.list.find((x) => x.cid === p.cid);
+      if (!f || this.blocked.has(p.cid)) { this.pluginStatus[p.id] = { state: f ? 'blocked' : 'missing' }; return []; }
+      return [{ id: p.id, kind: p.kind, target: p.target, owner: this.project.id, name: p.name, path: f.path, cid: p.cid, state: p.state }];
+    });
+  }
+  private syncPlugins(): void {
+    if (!this.hasPlugins) return;
+    const list = this.pluginSpecs(), key = JSON.stringify([this.project.bpm, list.map((x) => ({ ...x, state: undefined }))]);
+    if (key === this.pluginKey) return;
+    this.pluginKey = key;
+    this.engine.setPlugins(list, this.project.bpm);
+  }
+  private pluginEvent(m: PluginEvent): void {
+    const p = this.project.id === m.owner && this.project.plugins?.find((x) => x.id === m.id);
+    if (!p) return;
+    if (m.type === 'note') this.say(`${p.name}: ${t(m.message!)}`);
+    else if (m.type !== 'state') this.pluginStatus[m.id] = { state: m.type, message: m.message };
+    if (!m.state) return;
+    this.pluginStates.set(`${m.owner}/${m.id}`, m.state);
+    this.edit(() => { p.state = m.state; }, false);
+  }
+  private pluginCrash(id: string | null): void {
+    const mine = this.project.plugins ?? [], now = performance.now();
+    // drugi raz w ciągu minuty bez wczytywania: nie wiadomo, która to, więc milkną wszystkie
+    const bad = id ? mine.filter((p) => p.id === id) : now - this.crashed < 60000 ? mine : [];
+    this.crashed = now;
+    if (!bad.length) return;
+    for (const p of bad) this.blocked.add(p.cid);
+    this.say(t('Turned off, because the sound program stopped: {0}', bad.map((p) => p.name).join(', ')), true);
+    this.syncPlugins();
+  }
+  async scanPlugins(): Promise<void> {
+    if (this.scanning) return;
+    this.scanning = true;
+    try {
+      const { list, bad } = await window.desktop!.vst!.scan($state.snapshot(this.settings.vst.folders));
+      list.sort((a, b) => a.name.localeCompare(b.name));
+      this.settings.vst = { ...this.settings.vst, list, scanned: true }; this.saveSettings();
+      this.pluginKey = ''; this.syncPlugins();
+      this.say(bad.length ? t('Plugins found: {0}. Could not read: {1}', list.length, bad.join(', ')) : t('Plugins found: {0}', list.length), !list.length);
+    } catch (e) { this.say(message(String(e).replace(/^.*Error: /, '')), true); } finally { this.scanning = false; }
+  }
+  async addPluginFolder(): Promise<void> {
+    const dir = await window.desktop!.vst!.folder();
+    if (!dir) return;
+    if (!this.settings.vst.folders.includes(dir)) this.settings.vst.folders.push(dir);
+    await this.scanPlugins();
+  }
+  addPlugin(f: PluginFile, target: Plugin['target']): void {
+    const id = uid();
+    this.edit((p) => { p.plugins = [...(p.plugins ?? []), { id, cid: f.cid, name: f.name, kind: f.inst ? 'inst' : 'fx', target }]; });
+    if (f.inst) this.inst = this.instruments.indexOf(`vst:${id}`);
+  }
+  /** Dźwięki usuniętego instrumentu przejmuje pianino. */
+  removePlugin(id: string): void {
+    const from: Instrument = `vst:${id}`;
+    this.edit((p) => {
+      p.plugins = p.plugins?.filter((x) => x.id !== id);
+      for (const s of [...Object.values(p.pads).flatMap((x) => x.sounds), ...p.seq.tracks.map((x) => x.sound)]) if (s.kind === 'synth' && s.inst === from) s.inst = 'piano';
+      for (const n of [...p.backing, ...p.loops.flatMap((l) => l.events)]) if (n.inst === from) n.inst = 'piano';
+    });
+    delete this.pluginStatus[id];
+  }
+  movePlugin(id: string, target: Plugin['target']): void { this.edit((p) => { const x = p.plugins?.find((y) => y.id === id); if (x) x.target = target; }); }
+  retryPlugin(id: string): void {
+    const cid = this.project.plugins?.find((x) => x.id === id)?.cid;
+    if (!cid) return;
+    this.crashed = -Infinity;
+    this.blocked.add(cid); this.syncPlugins(); // gospodarz zapomina o nieudanej próbie
+    this.blocked.delete(cid); this.syncPlugins();
+  }
+
   // ── edycja ───────────────────────────────────────────────
   /** Zmiana projektu z możliwością cofnięcia; wbudowany utwór staje się kopią. */
   edit(fn: (p: Project) => void, undo = true): void {
     if (undo) {
-      this.undoStack.push(JSON.stringify($state.snapshot(this.project)));
+      this.undoStack.push(this.shot());
       if (this.undoStack.length > 40) this.undoStack.shift();
       this.redoStack = [];
     }
@@ -564,11 +685,14 @@ class App {
     fn(this.project);
     this.changed();
   }
+  private shot(): string { const p = $state.snapshot(this.project) as Project; return JSON.stringify({ ...p, plugins: p.plugins?.map((x) => ({ ...x, state: undefined })) }); }
   private changed(): void {
     this.canUndo = this.undoStack.length > 0; this.canRedo = this.redoStack.length > 0;
     this.length = songLength(this.project);
     this.project.updated = Date.now();
     this.pushChannels();
+    this.syncPlugins();
+    void this.loadUsed(this.project);
     clearTimeout(this.stretchTimer);
     this.stretchTimer = setTimeout(() => this.syncTempo(), 250);
     clearTimeout(this.saveTimer);
@@ -588,8 +712,9 @@ class App {
     if (!s) return;
     if (this.playing) this.pause();
     const { id, source } = this.project;
-    to.push(JSON.stringify($state.snapshot(this.project)));
+    to.push(this.shot());
     const old = JSON.parse(s) as Project;
+    for (const x of old.plugins ?? []) x.state = this.pluginStates.get(`${id}/${x.id}`);
     // cofnięcie nie nadpisuje utworu wbudowanego, zostaje kopia
     this.project = { ...old, id, source: old.source === 'builtin' ? source : old.source };
     this.changed();
@@ -710,8 +835,8 @@ class App {
     const now = this.engine.now();
     this.engine.post({ t: 'off', key: 'pad:' + key, at: at ?? (start > now ? start + 0.12 : undefined) });
   }
-  playNote(note: number, inst: number, on: boolean, source: Source = 'user', at?: number, vel = 1): void {
-    const id = INSTRUMENTS[inst], voice = `key:${id}:${note}`;
+  playNote(note: number, id: Instrument, on: boolean, source: Source = 'user', at?: number, vel = 1): void {
+    const voice = `key:${id}:${note}`;
     if (source === 'user') { this.capture({ note, inst: id, on, ...(vel !== 1 && { vel }) }); this.extOut?.send([on ? 0x90 : 0x80, note, on ? Math.max(1, Math.round(vel * 100)) : 0]); }
     if (on) {
       this.trigger(voice, { kind: 'synth', inst: id, note }, { ...newPad(), channel: 7, volume: 0.9 * vel }, 1, at);
@@ -814,7 +939,7 @@ class App {
     const at = (t: number) => this.songT0 + t / this.speed;
     for (; this.backI < p.backing.length && p.backing[this.backI].t <= horizon; this.backI++) {
       const n = p.backing[this.backI];
-      this.engine.post(backingTrigger(n, `song:${this.noteId++ % 512}`, at(n.t), this.speed));
+      this.engine.post(backingTrigger(n, `song:${this.noteId++ % 512}`, at(n.t), this.speed, p.kit));
     }
     if (horizon > this.orderAt) {
       for (const s of orderSteps(p, this.orderAt, horizon)) for (const m of stepTriggers(p, s.pattern, s.i, at(s.t), 15 / p.bpm / this.speed, this.soundId)) this.engine.post(m);
@@ -1028,7 +1153,7 @@ class App {
       for (const { e, at } of loopWindow(l.events, l.beats, from, to)) {
         const t = this.timeOf(at);
         if (e.key) { if (e.on) this.pressPad(e.key, 'loop', t); else this.releasePad(e.key, 'loop', t); }
-        else this.playNote(e.note!, INSTRUMENTS.indexOf(e.inst!), e.on, 'loop', t, e.vel);
+        else this.playNote(e.note!, e.inst!, e.on, 'loop', t, e.vel);
       }
     }
     if (this.seqOn) {
@@ -1104,10 +1229,12 @@ class App {
     this.game = newGame(id, this.engine.now(), (n) => { this.trigger('game', { kind: 'synth', inst: n < 50 ? 'bass' : 'bell', note: n }, { ...newPad(), channel: 7, volume: 0.8 }, 1); this.engine.post({ t: 'off', key: 'game', at: this.engine.now() + 0.18 }); });
     this.gameView = { score: 0, over: false, left: this.game.left(this.engine.now()) };
   }
+  private gameEnd = 0;
   private tickGame(now: number): void {
     const g = this.game!;
     g.tick(now);
     const left = g.left(now), v = { score: g.score, over: g.over, left: left === null ? null : Math.ceil(left) };
+    if (v.over && !this.gameView.over) this.gameEnd = now;
     if (v.score !== this.gameView.score || v.over !== this.gameView.over || v.left !== this.gameView.left) this.gameView = v;
     if (g.score > (this.settings.best[this.gameId] ?? 0) && (g.over || this.gameId !== 'catch')) { this.settings.best[this.gameId] = g.score; this.saveSettings(); }
   }
@@ -1122,16 +1249,20 @@ class App {
     if (col === 8) {
       this.down.set('c' + i, 0);
       if (this.padView) this.setPage(r);
-      else if (this.view === 'games') { const id = (['memory', 'catch', 'lights'] as const)[r]; if (id) this.startGame(id); }
+      else if (this.view === 'games') { const id = GAME_ORDER[r]; if (id) this.startGame(id); }
       else if (this.view === 'keys') this.inst = r;
       else if (this.view === 'mixer') { this.edit((p) => { p.channels[r].mute = !p.channels[r].mute; }, false); }
       else if (r < 4) { if (r * 8 < this.project.seq.steps) this.seqPage = r; } else this.pattern = r - 4;
       return;
     }
-    if (this.view === 'games') { this.down.set('c' + i, 0); if (!this.game || this.game.over) this.startGame(); else this.game.press(r, col, this.engine.now()); return; }
+    if (this.view === 'games') { this.down.set('c' + i, 0); const now = this.engine.now();
+      if (this.game && !this.game.over) this.game.press(r, col, now);
+      else if (!this.game || now - this.gameEnd > 0.8) this.startGame(); // naciśnięcie spóźnione o chwilę nie zaczyna nowej gry
+      return;
+    }
     if (this.painting) { this.selected = padKey(this.page, r, col); this.lights.reset(); this.lights.mode = 'paint'; this.down.set('c' + i, 0); return; }
     if (this.padView) { const key = padKey(this.page, r, col); this.heldPads.set(i, key); this.down.set('c' + i, 0); this.pressPad(key); }
-    else if (this.view === 'keys') { const n = this.noteAt(r, col); this.heldNotes.set(i, [n, this.inst]); this.down.set('c' + i, 0); if (n < 128) this.playNote(n, this.inst, true); }
+    else if (this.view === 'keys') { const n = this.noteAt(r, col); const id = this.instruments[this.inst]; this.heldNotes.set(i, [n, id]); this.down.set('c' + i, 0); if (n < 128) this.playNote(n, id, true); }
     else {
       this.down.set('c' + i, 0);
       if (this.view === 'seq') { const s = this.seqPage * 8 + col; if (s < this.project.seq.steps) this.toggleStep(r, s); }
@@ -1139,9 +1270,10 @@ class App {
     }
   }
   private heldPads = new Map<number, string>();
-  private heldNotes = new Map<number, [number, number]>();
+  private heldNotes = new Map<number, [number, Instrument]>();
   release(i: number): void {
     this.down.delete('c' + i);
+    if (i >= 9 && i % 9 < 8) this.game?.release?.(Math.floor(i / 9) - 1, i % 9);
     const k = this.heldPads.get(i);
     if (k) { this.heldPads.delete(i); this.releasePad(k); }
     const n = this.heldNotes.get(i);
@@ -1194,7 +1326,7 @@ class App {
       else for (let r = 0; r < 8; r++) f[cell(r + 1, 8)] = r === this.page ? G : 0;
       this.lights.draw(f, now);
     } else if (this.view === 'games') {
-      for (let r = 0; r < 3; r++) f[cell(r + 1, 8)] = (['memory', 'catch', 'lights'] as const)[r] === this.gameId ? G : scale(A, dim);
+      GAME_ORDER.forEach((id, r) => { f[cell(r + 1, 8)] = id === this.gameId ? G : scale(A, dim); });
       if (this.game) this.game.draw(f, now); else for (let i = 0; i < 64; i++) f[padCell(i >> 3, i & 7)] = scale([G, A, R][Math.floor(now * 2 + (i >> 3) + (i & 7)) % 3], dim);
     } else if (this.padView) {
       const practice = this.practicing;
@@ -1245,7 +1377,7 @@ class App {
       for (let r = 0; r < 4; r++) { f[cell(r + 1, 8)] = r === this.seqPage ? G : r * 8 < p.seq.steps ? scale(G, dim) : 0; f[cell(r + 5, 8)] = r === this.pattern ? R : scale(R, dim); }
     } else if (this.view === 'keys') {
       const held = new Set<number>();
-      for (const k of this.playingKeys.keys()) if (k.startsWith('key:')) held.add(Number(k.split(':')[2]));
+      for (const k of this.playingKeys.keys()) if (k.startsWith('key:')) held.add(Number(k.split(':').at(-1)));
       for (let r = 0; r < 8; r++) {
         f[cell(r + 1, 8)] = r === this.inst ? G : scale(A, dim);
         for (let c = 0; c < 8; c++) { const n = this.noteAt(r, c); f[padCell(r, c)] = held.has(n) ? G : (n - this.root) % 12 === 0 ? A : n < 128 ? scale(A, dim) : 0; }
@@ -1355,7 +1487,7 @@ class App {
     this.boards = want;
     for (const b of want) b.onmidimessage = (e) => { if (e.data) this.keyboard(e.data); };
   }
-  private boardNotes = new Map<number, number>();
+  private boardNotes = new Map<number, Instrument>();
   private keyboard(m: Uint8Array): void {
     const k = m[0] & 0xf0, on = k === 0x90 && m[2] > 0;
     if (k === 0xb0 && m[1] === 64) {
@@ -1363,8 +1495,9 @@ class App {
       if (!this.pedal) { for (const n of this.sustained) this.boardOff(n); this.sustained.clear(); }
     } else if (on) {
       this.gesture(); this.touch(); this.boardOff(m[1]); this.sustained.delete(m[1]);
-      this.boardNotes.set(m[1], this.inst);
-      this.playNote(m[1], this.inst, true, 'user', undefined, Math.max(0.15, m[2] / 100));
+      const id = this.instruments[this.inst];
+      this.boardNotes.set(m[1], id);
+      this.playNote(m[1], id, true, 'user', undefined, Math.max(0.15, m[2] / 100));
     } else if (k === 0x80 || k === 0x90) { if (this.pedal) this.sustained.add(m[1]); else this.boardOff(m[1]); }
   }
   private boardOff(n: number): void { const inst = this.boardNotes.get(n); if (inst === undefined) return; this.boardNotes.delete(n); this.playNote(n, inst, false); }

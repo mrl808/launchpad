@@ -16,6 +16,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings --compiler-warnings class_directive_deprecated:ignore",
     "test": "vitest run",
     "build:electron": "vite build && node electron/build.mjs",
+    "build:vst": "node native/build.mjs",
     "app": "npm run build:electron && electron .",
     "preversion": "npm test && npm run check",
     "version": "node tools/changelog.mjs && git add CHANGELOG.md",
@@ -40,7 +41,8 @@
       "dist-electron/**"
     ],
     "asarUnpack": [
-      "**/node_modules/audify/**"
+      "**/node_modules/audify/**",
+      "dist-electron/*.node"
     ],
     "win": {
       "icon": "build/icon.png",

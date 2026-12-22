@@ -38,6 +38,13 @@ export const LEVELS = [1, 0.6, 0.3];
 export interface Channel { name: string; volume: number; mute: boolean; delay: number; reverb: number }
 export interface MidiTrack { id: number; name: string; inst: Instrument | 'drum'; notes: { t: number; dur: number; note: number; vel: number }[] }
 
+/** Wtyczka w projekcie. Bez ścieżki: projekt od kogoś nie może wskazać pliku do uruchomienia, liczy się `cid` z własnej listy. */
+export interface Plugin { id: string; cid: string; name: string; kind: 'inst' | 'fx'; target: number | 'master'; state?: string }
+/** Z cudzego pliku bierzemy tylko to, co ma właściwy kształt. */
+export const cleanPlugins = (x: unknown): Plugin[] => (Array.isArray(x) ? x : []).flatMap((p): Plugin[] =>
+  p && typeof p.id === 'string' && /^\w{1,40}$/.test(p.id) && typeof p.cid === 'string' && /^[0-9a-f]{32}$/i.test(p.cid)
+    ? [{ id: p.id, cid: p.cid, name: String(p.name ?? '').slice(0, 100), kind: p.kind === 'inst' ? 'inst' : 'fx', target: [0, 1, 2, 3, 4, 5, 6, 7].includes(p.target) ? p.target : 'master', ...(typeof p.state === 'string' && { state: p.state }) }] : []).slice(0, 32);
+
 export interface Project {
   id: string; title: string; author: string; source: 'own' | 'builtin' | 'unipack' | 'midi';
   bpm: number; pages: number; updated: number;
@@ -46,7 +53,10 @@ export interface Project {
   leds: Record<PadKey, LedAnim[]>;
   loops: Loop[]; seq: Sequencer; channels: Channel[];
   samples: Record<string, string>;
+  plugins?: Plugin[];
   midi?: { tracks: MidiTrack[]; play: number; level?: Level };
+  /** Nagrana perkusja zamiast elektronicznej w podkładzie i na padach. */
+  kit?: 'acoustic';
   /** Utwór pocięty automatycznie z nagrania `id`; pierwsza miara zaczyna się w `offset` sekund. */
   auto?: { id: string; level: Level; bpm: number; offset: number };
 }

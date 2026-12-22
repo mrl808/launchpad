@@ -7,6 +7,10 @@
     ['memory', t('Memory'), t('Watch the order in which the four squares light up, then repeat it. Each round adds one more.')],
     ['catch', t('Catch the light'), t('Hit the green pad as fast as you can. You have 30 seconds. A miss costs a point.')],
     ['lights', t('Lights out'), t('A press switches the pad and its four neighbors. Turn all the lights off.')],
+    ['jumper', t('Jumper'), t('Run right to the flag. Bottom two rows: left half goes left, right half goes right. Any pad above jumps, hold it to jump higher. Land on enemies, hit blocks from below.')],
+    ['blocks', t('Falling blocks'), t('Fill whole rows. Bottom two rows: left half moves the piece left, right half moves it right. Above them: left half turns the piece, right half drops it.')],
+    ['pong', t('Ping-pong'), t('You are green. Press the column where the paddle should go. The game ends when the red side has 5 points.')],
+    ['snake', t('Snake'), t('Eat the red dots. The snake turns toward the pad you press and passes through the edges. Don\'t bite yourself.')],
   ]);
   const NAMES = $derived<Record<Show, string>>({ waves: t('Waves'), rain: t('Rain'), sparkle: t('Sparkle'), snake: t('Snake') });
 </script>

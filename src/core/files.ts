@@ -1,5 +1,5 @@
 import { unzip, zip, strToU8, strFromU8, type AsyncZippable } from 'fflate';
-import { newProject, uid, upgrade, type Level, type Project } from './types';
+import { cleanPlugins, newProject, uid, upgrade, type Level, type Project } from './types';
 import { t } from './i18n.svelte';
 import { midiProject } from './midi';
 import { decodeText, readUnipack, type Imported } from './unipack';
@@ -37,6 +37,7 @@ function readLpad(entries: Record<string, Uint8Array>): Imported {
   if (j.format !== 'launchpad-studio' || typeof j.project !== 'object') throw new Error('Unknown project format');
   if (j.version > 1) throw new Error('The project was saved in a newer version of the program');
   const project: Project = upgrade(newProject({ ...j.project, id: uid(), source: 'own' }));
+  if (project.plugins) project.plugins = cleanPlugins(project.plugins);
   const files = new Map<string, Uint8Array>();
   for (const [id, path] of Object.entries(j.files as Record<string, string>)) if (entries[path]) files.set(id, entries[path]);
   return { project, files, warnings: files.size < Object.keys(j.files).length ? [t('Some samples are missing')] : [] };

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- VST3 plugins on Windows: instruments on pads, keys and in the sequencer, effects on a channel or on everything, with their own windows. They also play in exported MP3, WAV and UniPack files
+- Plugins need a chosen sound card (Windows or ASIO). A plugin that crashes is turned off and the sound comes back
+- Recorded piano and electric piano instead of synthesized ones, an optional acoustic drum kit, and five new instruments: upright bass, church organ, marimba, vibraphone and harp
+- Four new games on the grid: Jumper (a side-scrolling platformer), Falling blocks, Ping-pong against the computer, and Snake
 - ASIO: changing the card many times in a row in the driver's program is no longer taken for a failure
 - When the card does stop, the app goes back to it by itself as soon as nothing is playing, and the message says plainly what you hear
 - The project is now called launchpad-studio on GitHub

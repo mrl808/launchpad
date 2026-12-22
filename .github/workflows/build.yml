@@ -1,7 +1,8 @@
 name: Programy (Windows, Linux, Mac)
 on:
   push:
-    branches: [master, 'claude/**']
+    # gałęzie robocze buduje się ręcznie (Run workflow): każdy nieudany albo przerwany przebieg to mail
+    branches: [master]
   workflow_dispatch:
     inputs:
       publish:
@@ -36,6 +37,8 @@ jobs:
       - run: npm run check
       - name: Sprawdź, czy sterownik dźwięku zawiera ASIO
         run: node -e "const {RtAudio}=require('audify');const r=new RtAudio(6);console.log(r.getApi());if(!/asio/i.test(r.getApi()))process.exit(1)"
+      - name: Zbuduj i wczytaj gospodarza wtyczek VST3
+        run: npm run build:vst && node -e "require('./dist-electron/vst-host.node')"
       # Podpis działa dopiero, gdy w sekretach repozytorium jest certyfikat; bez niego pliki powstają niepodpisane.
       - run: npm run dist
         env:
@@ -94,7 +97,9 @@ jobs:
             release/latest-linux.yml
           if-no-files-found: error
   # Obie wersje powstają na Macu z Intelem, bo na maszyny z Apple Silicon GitHub każe czekać albo ich nie przydziela.
+  # Tylko ręcznie i przy wydaniu: gdy GitHub nie przydzieli Maca, cały przebieg jest nieudany.
   mac:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
@@ -119,6 +124,7 @@ jobs:
           if-no-files-found: error
   # Nie wstrzymuje wydania, gdy zabraknie maszyny; wynik trzeba sprawdzić samemu.
   mac-arm:
+    if: github.event_name == 'workflow_dispatch'
     needs: mac
     runs-on: macos-15
     continue-on-error: true

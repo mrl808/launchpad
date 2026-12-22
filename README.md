@@ -29,6 +29,7 @@ Twoje utwory zostają na dysku, więc wrócą po ponownej instalacji. Wersję pr
 npm install
 npm run dev      # przeglądarka
 npm run app      # aplikacja
+npm run build:vst  # wtyczki VST3, tylko Windows: CMake i Visual Studio z C++; bez tego program działa bez wtyczek
 npm run dist     # instalator .exe (na Windowsie); dist:linux i dist:mac na tamtych systemach
 ```
 
@@ -69,7 +70,8 @@ Wbudowane utwory to uproszczone aranżacje dzieł z domeny publicznej oraz włas
 - **Pady**: granie. Obok karty *Pad* (dźwięk, cięcie na pady, dopasowanie tempa), *Światła* (malowanie na ekranie lub Launchpadzie) i *Pętle, efekty*.
 - **Utwór**: oś czasu z edycją nut, dogrywanie, powtarzany fragment, układanie wzorów sekwencera.
 - **Sekwencer**: wzory i głośność kroku. **Klawisze**: granie melodii, także z klawiatury MIDI. **Mikser**: kanały.
-- **Gry**: pamięć, łapanie światła, gaszenie świateł i pokazy świateł.
+- **Gry**: pamięć, łapanie światła, gaszenie świateł, platformówka z przewijanym poziomem, spadające klocki, ping-pong z komputerem, wąż i pokazy świateł.
+  Prawa kolumna Launchpada (A–G) wybiera grę. W platformówce i klockach dwa dolne rzędy to ruch w lewo i w prawo, a pady wyżej skok albo obrót (lewa połowa) i zrzut (prawa).
 - **Ucz się grać** (na dole): czekanie na gracza lub nie, powtarzanie fragmentu, równość gry i historia wyników.
 
 ## ASIO
@@ -79,6 +81,16 @@ Bez ASIO zostaje domyślna karta systemu albo wybrana karta przez WASAPI. *Spraw
 Panelu samego sterownika program nie otwiera, bo biblioteka dźwięku tego nie udostępnia.
 Tam też wybiera się wejście karty do nagrywania sampli.
 Trzaski oznaczają, że trzeba zwiększyć bufor lub zapas.
+
+## Wtyczki VST3 (Windows)
+
+W widoku *Klawisze* dodaje się instrumenty, a w widoku *Mikser* efekty: na wybrany kanał albo na *Wszystko*.
+*Szukaj wtyczek* przegląda standardowe katalogi VST3, *Inny katalog…* dodaje własny. *Otwórz* pokazuje okno wtyczki.
+Instrument z wtyczki można potem wybrać także jako dźwięk pada. Ustawienia wtyczek zapisują się w projekcie i grają też w eksporcie.
+
+- Wtyczki grają tylko przez wybraną kartę (Windows albo ASIO), nie przez domyślne wyjście systemu.
+- Projekt nie zawiera samych wtyczek. Na komputerze bez nich instrument zastępuje pianino, a efekt jest pomijany.
+- Nie ma obsługi VST2 ani wyrównywania opóźnień wtyczek.
 
 ## Obsługiwane urządzenia
 
@@ -111,6 +123,8 @@ po zgodzie, tak samo AppImage. Wersja przenośna, `.deb`, `.pacman` i Mac otwier
 - `src/core/dict.ts`: tłumaczenia; kluczem jest tekst angielski z `t('…')`. Język wybiera się w ustawieniach, domyślny to angielski
 - `src/core/analyze.ts`, `autosong.ts`: tempo i cięcie nagrań; `render.ts`: eksport dźwięku bez grania na żywo
 - `src/core/background.ts`, `worker.ts`: osobny wątek dla analizy nagrań i eksportu, żeby okno się nie zacinało. Kod wątku nie może importować plików `.svelte.ts`
+- `native/vst-host.cpp`: gospodarz wtyczek VST3 (moduł Node); `electron/vst.ts` używa go w procesie dźwięku i w `render-host.ts` (eksport), `vst-scan.ts` czyta każdą wtyczkę w osobnym procesie
+- `tools/sounds.py`: robi nagrane instrumenty i perkusję (`public/samples/inst`, `kit`) oraz tabelę `src/engine/zones.json`
 - `build/icon.png`: ikona programu, wyrenderowana z `public/icon.svg`
 - `index.html`: ekran startowy, zdejmuje go `src/main.ts`
 - `tests/smoke.mjs`: próba gotowego programu na każdym systemie (okno, import i eksport w osobnym wątku, Web MIDI, dźwięk)
@@ -122,5 +136,9 @@ Testy: `npm test`, typy: `npm run check`.
 
 Początkiem był [temamagic/launchpad](https://github.com/temamagic/launchpad) (2023), prosty launchpad w przeglądarce.
 Launchpad Studio rozwija się od tamtej pory osobno. Autorzy pierwszej wersji są w historii zmian.
+
+Nagrane instrumenty i perkusja pochodzą z bibliotek na licencji CC0: [VCSL](https://github.com/sgossner/VCSL),
+Virtuosity Drums i zestawów Karoryfer Samples. Wtyczki obsługuje [VST 3 SDK](https://github.com/steinbergmedia/vst3sdk) (MIT).
+VST jest znakiem towarowym Steinberg Media Technologies GmbH.
 
 Licencja: GPLv3, taka sama jak w pierwowzorze. Logo i nazwa [Binary Drift Interactive](https://binarydrift.org/) (`public/binarydrift.webp`) należą do studia i nie są objęte tą licencją.

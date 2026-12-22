@@ -1,3 +1,4 @@
+import { ACOUSTIC } from '../engine/instruments';
 import { newPad, newProject, padKey, type BackingNote, type Instrument, type Level, type MidiTrack, type Project, type SongEvent } from './types';
 
 /** Parser Standard MIDI File (format 0 i 1). */
@@ -85,11 +86,16 @@ export function parseMidi(data: Uint8Array): { tracks: MidiTrack[]; bpm: number;
 export function gm(p: number): Instrument {
   if (p < 4 || p === 6 || p === 7) return 'piano';
   if (p < 8) return 'epiano';
+  if (p === 11) return 'vibes';
+  if (p === 12 || p === 13) return 'marimba';
   if (p < 16) return 'bell';
+  if (p === 19) return 'church';
   if (p < 24) return 'organ';
+  if (p === 32) return 'upright';
   if (p < 32) return 'pluck';
   if (p < 40) return 'bass';
   if (p < 45) return 'strings';
+  if (p === 46) return 'harp';
   if (p < 48) return 'pluck';
   if (p < 56) return 'strings';
   if (p < 88) return 'lead';
@@ -109,6 +115,7 @@ export function drumFor(note: number): string {
   if (note === 56) return 'cowbell';
   return 'shaker';
 }
+export const kitId = (note: number, kit: Project['kit']): string => (kit ? ACOUSTIC : 'kit:') + drumFor(note);
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const noteName = (n: number) => NAMES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
@@ -166,7 +173,7 @@ export function arrange(p: Project, play: number, level: Level = p.midi!.level ?
     const drum = tr.inst === 'drum';
     p.pads[padKey(...at)] = newPad({
       name: drum ? drumFor(n) : noteName(n), color: hueColor(((n % 12) * 30 + 20) % 360),
-      sounds: [drum ? { kind: 'sample', id: 'kit:' + drumFor(n) } : { kind: 'synth', inst: tr.inst as Instrument, note: n }],
+      sounds: [drum ? { kind: 'sample', id: kitId(n, p.kit) } : { kind: 'synth', inst: tr.inst as Instrument, note: n }],
       mode: drum ? 'oneshot' : 'hold',
     });
   });
@@ -190,7 +197,7 @@ export function arrange(p: Project, play: number, level: Level = p.midi!.level ?
 
 export function midiProject(data: Uint8Array, fileName: string, level: Level = 'hard'): Project {
   const { tracks, bpm, title } = parseMidi(data);
-  const p = newProject({ title: fileName.replace(/\.midi?$/i, '') || title, source: 'midi', bpm: Math.min(300, Math.max(30, bpm)), midi: { tracks, play: 0 } });
+  const p = newProject({ title: fileName.replace(/\.midi?$/i, '') || title, source: 'midi', bpm: Math.min(300, Math.max(30, bpm)), midi: { tracks, play: 0 }, kit: 'acoustic' });
   arrange(p, pickMelody(tracks), level);
   return p;
 }

@@ -3,9 +3,9 @@
   import Range from './Range.svelte';
   import { letter, t, tn } from '../core/i18n.svelte';
   import { app, SCALES } from '../core/app.svelte';
-  import { INST_NAMES } from './names';
-  import { INSTRUMENTS } from '../engine/protocol';
+  import Plugins from './Plugins.svelte';
   import { KIT, KIT_NAMES } from '../engine/drums';
+  import { ACOUSTIC, spare } from '../engine/instruments';
   import { LEVELS, parseKey, type PadSound } from '../core/types';
   import Slider from './Slider.svelte';
   import PadPanel from './PadPanel.svelte';
@@ -17,7 +17,7 @@
   function track(i: number, v: string): void {
     app.edit((p) => {
       const tr = p.seq.tracks[i];
-      if (v.startsWith('kit:')) { tr.sound = { kind: 'sample', id: v }; tr.name = KIT_NAMES[v.slice(4) as (typeof KIT)[number]]; }
+      if (v.startsWith('kit:')) { tr.sound = { kind: 'sample', id: v }; tr.name = KIT_NAMES[spare(v).slice(4) as (typeof KIT)[number]]; }
       else { const pad = p.pads[v]; tr.sound = $state.snapshot(pad.sounds[0]) as PadSound; tr.name = pad.name || 'Pad'; }
     });
   }
@@ -49,18 +49,20 @@
     <div class="track"><span class="num muted">{i + 1}</span>
       <select aria-label={t('Sound of track {0}', i + 1)} value={tr.sound.kind === 'sample' && tr.sound.id.startsWith('kit:') ? tr.sound.id : pads.find(([, p]) => same(p.sounds[0], tr.sound))?.[0] ?? ''} onchange={(e) => track(i, e.currentTarget.value)}>
         <option value="" disabled>{tn(tr.name)}</option>
-        <optgroup label={t('Drums')}>{#each KIT as d}<option value="kit:{d}">{t(KIT_NAMES[d])}</option>{/each}</optgroup>
+        <optgroup label={t('Electronic drums')}>{#each KIT as d}<option value="kit:{d}">{t(KIT_NAMES[d])}</option>{/each}</optgroup>
+        <optgroup label={t('Acoustic drums')}>{#each KIT as d}<option value="{ACOUSTIC}{d}">{t(KIT_NAMES[d])}</option>{/each}</optgroup>
         <optgroup label={t('Sounds from pads')}>{#each pads as [k, p]}<option value={k}>{String.fromCharCode(65 + parseKey(k)[0])}: {tn(p.name) || t('Pad')}</option>{/each}</optgroup>
       </select>
       <Range max={1.2} aria-label={t('Volume of track {0}', i + 1)} value={tr.volume} oninput={(e) => { const v = e.currentTarget.valueAsNumber; app.edit((p) => { p.seq.tracks[i].volume = v; }, false); }} /></div>
   {/each}
 {:else if app.view === 'keys'}
   <p class="muted">{t('Each pad is a note of the chosen scale. Amber pads are the root note.')}</p>
-  <label class="field"><span>{t('Timbre')}</span><select bind:value={app.inst}>{#each INSTRUMENTS as _, i}<option value={i}>{t(INST_NAMES[i])}</option>{/each}</select></label>
+  <label class="field"><span>{t('Timbre')}</span><select bind:value={app.inst}>{#each app.instruments as n, i}<option value={i}>{app.instName(n)}</option>{/each}</select></label>
   <label class="field"><span>{t('Key')}</span><select bind:value={app.root}>{#each NOTES as n, i}<option value={i}>{letter(n)}</option>{/each}</select></label>
   <label class="field"><span>{t('Scale')}</span><select bind:value={app.scaleId}>{#each Object.entries(SCALES) as [id, s]}<option value={id}>{t(s.name)}</option>{/each}</select></label>
   <Slider label={t('Octave')} value={app.octave} min={1} max={6} step={1} show={String(app.octave)} oninput={(v) => (app.octave = v)} />
   <p class="muted divided">{app.inputs.length && app.settings.midiIn ? t('MIDI keyboard: {0}', app.inputs.filter((x) => app.settings.midiIn === 'all' || x.id === app.settings.midiIn).map((x) => x.name).join(', ')) : t('Connect a MIDI keyboard to play this sound with real keys.')}</p>
+  <Plugins inst />
 {:else}
   <div class="mix">
     {#each app.project.channels as c, i}
@@ -73,6 +75,7 @@
   <label class="field"><span>{t('Name')}</span><input type="text" value={tn(app.project.channels[ch].name)} onchange={(e) => { const v = e.currentTarget.value; app.edit((p) => { p.channels[ch].name = v; }); }} /></label>
   <Slider label={t('Echo')} value={app.project.channels[ch].delay} oninput={(v, f) => setCh(ch, 'delay', v, f)} />
   <Slider label={t('Reverb')} value={app.project.channels[ch].reverb} oninput={(v, f) => setCh(ch, 'reverb', v, f)} />
+  <Plugins {ch} />
 {/if}
 
 <style>

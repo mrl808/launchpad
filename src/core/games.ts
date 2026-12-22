@@ -1,19 +1,20 @@
 import { FLASH } from '../midi/launchpad';
 import { cell, padCell } from './types';
+import { A, Blocks, dim, G, Jumper, OFF, Pong, R, Snake, type Play } from './arcade';
 
 /** Gry i pokazy świateł: czysta logika, bez zegara i dźwięku w środku. Kolory dobrane do diod czerwono-zielonych. */
-const G = 0x00ff00, R = 0xff0000, A = 0xffb000, OFF = 0;
-const dim = (c: number, k = 0.3) => (Math.round(((c >> 16) & 255) * k) << 16) | (Math.round(((c >> 8) & 255) * k) << 8);
-export type GameId = 'memory' | 'catch' | 'lights';
+export type GameId = 'memory' | 'catch' | 'lights' | 'jumper' | 'blocks' | 'pong' | 'snake';
+/** kolejność na liście i w prawej kolumnie urządzenia */
+export const GAME_ORDER: GameId[] = ['memory', 'catch', 'lights', 'jumper', 'blocks', 'pong', 'snake'];
 export interface Game {
   score: number; over: boolean;
   press(r: number, c: number, now: number): void;
+  release?(r: number, c: number): void;
   tick(now: number): void;
   draw(f: Int32Array, now: number): void;
   /** sekundy do końca albo null */
   left(now: number): number | null;
 }
-type Play = (note: number) => void;
 
 class Memory implements Game {
   score = 0; over = false;
@@ -90,7 +91,7 @@ class LightsOut implements Game {
   }
 }
 export function newGame(id: GameId, now: number, play: Play, rnd: () => number = Math.random): Game {
-  return new { memory: Memory, catch: Catch, lights: LightsOut }[id](now, play, rnd);
+  return new { memory: Memory, catch: Catch, lights: LightsOut, jumper: Jumper, blocks: Blocks, pong: Pong, snake: Snake }[id](now, play, rnd);
 }
 
 export const SHOWS = { waves: 'Waves', rain: 'Rain', sparkle: 'Sparkle', snake: 'Snake' } as const;

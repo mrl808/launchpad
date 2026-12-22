@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { GAME_ORDER } from '../core/games';
   import Icon from './Icon.svelte';
   import { t, tn } from '../core/i18n.svelte';
   import { onMount } from 'svelte';
@@ -53,13 +54,13 @@
   });
 
   function side(r: number): string {
-    if (app.view === 'games') return ['1', '2', '3'][r] ?? '';
+    if (app.view === 'games') return GAME_ORDER[r] ? `${r + 1}` : '';
     if (app.view === 'pads') return 'ABCDEFGH'[r];
     if (app.view === 'keys') return [t('Pno'), 'E-P', t('Org'), t('Str'), t('Bass'), 'Lead', t('Pluck'), t('Bell')][r];
     if (app.view === 'mixer') return 'M' + (r + 1);
     return r < 4 ? `${r * 8 + 1}–${r * 8 + 8}` : 'P' + (r - 3);
   }
-  const sideName = (r: number) => app.view === 'games' ? [t('Memory'), t('Catch the light'), t('Lights out')][r] ?? '–' : app.view === 'pads' ? t('Page {0}', 'ABCDEFGH'[r]) : app.view === 'mixer' ? t('Mute channel {0}', r + 1) : app.view === 'keys' ? t('Sound {0}', r + 1) : r < 4 ? t('Steps {0}', side(r)) : t('Pattern {0}', r - 3);
+  const sideName = (r: number) => app.view === 'games' ? [t('Memory'), t('Catch the light'), t('Lights out'), t('Jumper'), t('Falling blocks'), t('Ping-pong'), t('Snake')][r] ?? '–' : app.view === 'pads' ? t('Page {0}', 'ABCDEFGH'[r]) : app.view === 'mixer' ? t('Mute channel {0}', r + 1) : app.view === 'keys' ? t('Sound {0}', r + 1) : r < 4 ? t('Steps {0}', side(r)) : t('Pattern {0}', r - 3);
   /** W trakcie malowania i gry napisy tylko by przeszkadzały. */
   const bare = $derived(app.view === 'games' || (app.painting && app.lights.mode === 'paint'));
   function text(i: number): string {

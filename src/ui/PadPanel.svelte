@@ -2,15 +2,15 @@
   import Icon from './Icon.svelte';
   import { message, t, tn } from '../core/i18n.svelte';
   import { app } from '../core/app.svelte';
-  import { INSTRUMENTS } from '../engine/protocol';
+  import type { Instrument } from '../engine/protocol';
   import { KIT, KIT_NAMES } from '../engine/drums';
+  import { ACOUSTIC, spare } from '../engine/instruments';
   import { findHits } from '../core/analyze';
   import { analyze } from '../core/background';
   import { noteName } from '../core/midi';
   import { newPad, parseKey, type Pad, type PadMode, type PadSound } from '../core/types';
   import Slider from './Slider.svelte';
   import Wave from './Wave.svelte';
-  import { INST_NAMES } from './names';
   let file = $state<HTMLInputElement>()!;
   let mic = $state<MediaRecorder | null>(null);
   let line = $state(false);
@@ -23,10 +23,10 @@
   const where = $derived.by(() => { if (!key) return ''; const [p, r, c] = parseKey(key); return t('Page {0}, row {1}, column {2}', String.fromCharCode(65 + p), r + 1, c + 1); });
   const set = (p: Partial<Pad>, undo = true) => { if (key) app.editPad(key, p, undo); };
   function source(v: string): void {
-    const [k, id] = v.split(':');
+    const k = v.slice(0, 3), id = v.slice(4);
     const old = snd?.kind === 'synth' ? snd.note : 60;
-    const s: PadSound = k === 'kit' ? { kind: 'sample', id: v } : { kind: 'synth', inst: id as (typeof INSTRUMENTS)[number], note: old };
-    set({ sounds: [s], start: 0, end: 1, mode: k === 'kit' ? 'oneshot' : 'hold', name: k === 'kit' ? KIT_NAMES[id as (typeof KIT)[number]] : noteName(old) });
+    const s: PadSound = k === 'kit' ? { kind: 'sample', id: v } : { kind: 'synth', inst: id as Instrument, note: old };
+    set({ sounds: [s], start: 0, end: 1, mode: k === 'kit' ? 'oneshot' : 'hold', name: k === 'kit' ? KIT_NAMES[spare(v).slice(4) as (typeof KIT)[number]] : noteName(old) });
   }
   async function slice(n: number): Promise<void> {
     if (!wave || !pad || !key) return;
@@ -92,8 +92,9 @@
   <label class="field"><span>{t('Sound')}</span>
     <select value={snd?.kind === 'synth' ? 'syn:' + snd.inst : snd?.id.startsWith('kit:') ? snd.id : ''} onchange={(e) => source(e.currentTarget.value)}>
       <option value="" disabled>{snd?.kind === 'sample' ? app.project.samples[snd.id] ?? t('File') : t('Choose')}{(pad?.sounds.length ?? 0) > 1 ? ` (+${pad!.sounds.length - 1})` : ''}</option>
-      <optgroup label={t('Drums')}>{#each KIT as d}<option value="kit:{d}">{t(KIT_NAMES[d])}</option>{/each}</optgroup>
-      <optgroup label={t('Instruments')}>{#each INSTRUMENTS as n, i}<option value="syn:{n}">{t(INST_NAMES[i])}</option>{/each}</optgroup>
+      <optgroup label={t('Electronic drums')}>{#each KIT as d}<option value="kit:{d}">{t(KIT_NAMES[d])}</option>{/each}</optgroup>
+        <optgroup label={t('Acoustic drums')}>{#each KIT as d}<option value="{ACOUSTIC}{d}">{t(KIT_NAMES[d])}</option>{/each}</optgroup>
+      <optgroup label={t('Instruments')}>{#each app.instruments as n}<option value="syn:{n}">{app.instName(n)}</option>{/each}</optgroup>
     </select>
   </label>
   {#if pad}

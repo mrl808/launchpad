@@ -32,7 +32,7 @@ const OUT = process.argv[2];
   // pełny ekran i trzy palce naraz
   await btn('Pady na pełnym ekranie').click(); await until(() => pg.evaluate(() => !!document.fullscreenElement), true, 'pełny ekran');
   assert.equal(await btn('Ustawienia').isVisible(), false); assert.ok((await body.boundingBox()).width > wide * 1.1);
-  const at = async (r, c) => { const b = await pad(r, c).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, id: r * 9 + c }; };
+  const at = async (r, c) => { const b = await pad(r, c).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, id: (r * 9 + c) % 16 }; };
   const cdp = await cx.newCDPSession(pg), three = [await at(1, 1), await at(2, 3), await at(8, 8)];
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: three });
   for (const [r, c] of [[1, 1], [2, 3], [8, 8]]) await until(() => lit(r, c), true, `palec ${r},${c}`);

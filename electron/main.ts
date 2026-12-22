@@ -1,5 +1,6 @@
-import { app, BrowserWindow, MessageChannelMain, ipcMain, net, protocol, session, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, dialog, MessageChannelMain, ipcMain, net, protocol, session, shell, utilityProcess } from 'electron';
 import { autoUpdater } from 'electron-updater';
+import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -21,6 +22,54 @@ ipcMain.on('engine-connect', function connect(event) {
   event.sender.once('destroyed', stop);
   event.sender.once('did-start-navigation', stop);
   host.once('exit', () => { audio = null; if (!event.sender.isDestroyed()) event.sender.send('engine-died'); });
+});
+
+// Wtyczki VST3 (Windows): szukanie i proces, który eksportuje utwory z nimi.
+async function vstFiles(dir: string, depth = 0): Promise<string[]> {
+  const list = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+  const out = await Promise.all(list.map((x) => {
+    const file = path.join(dir, x.name);
+    // wtyczka to plik albo cały katalog z końcówką .vst3
+    return /\.vst3$/i.test(x.name) ? [file] : x.isDirectory() && depth < 4 ? vstFiles(file, depth + 1) : [];
+  }));
+  return out.flat();
+}
+type Found = { list: object[] | null; missing?: boolean };
+const vstRead = (file: string) => new Promise<Found>((ok) => {
+  const p = utilityProcess.fork(path.join(__dirname, 'vst-scan.cjs'), [file], { serviceName: 'Launchpad plugin scan', stdio: 'ignore' });
+  let got: Found = { list: null };
+  const timer = setTimeout(() => p.kill(), 20000);
+  p.once('message', (m: Found) => { got = m; p.kill(); });
+  p.once('exit', () => { clearTimeout(timer); ok(got); });
+});
+ipcMain.handle('vst-scan', async (_e, folders: string[]) => {
+  const roots = [path.join(process.env.CommonProgramFiles ?? 'C:\\Program Files\\Common Files', 'VST3'), path.join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Common', 'VST3'), ...folders];
+  const files = [...new Set((await Promise.all(roots.map((r) => vstFiles(r)))).flat())], list: object[] = [], bad: string[] = [];
+  let missing = false;
+  const todo = [...files];
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let f = todo.pop(); f && !missing; f = todo.pop()) {
+      const r = await vstRead(f);
+      if (r.missing) missing = true; else if (r.list) list.push(...r.list.map((x) => ({ ...x, path: f }))); else bad.push(path.basename(f));
+    }
+  }));
+  if (missing) throw new Error('This version of the program cannot load plugins');
+  return { list, bad };
+});
+ipcMain.handle('vst-folder', async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  return win ? (await dialog.showOpenDialog(win, { properties: ['openDirectory'] })).filePaths[0] ?? null : null;
+});
+let render: Electron.UtilityProcess | null = null;
+ipcMain.on('vst-render', (event, on: boolean) => {
+  render?.kill(); render = null;
+  if (!on) return;
+  const host = render = utilityProcess.fork(path.join(__dirname, 'render-host.cjs'), [], { serviceName: 'Launchpad export' });
+  const { port1, port2 } = new MessageChannelMain();
+  host.postMessage(null, [port1]);
+  event.sender.postMessage('render-port', null, [port2]);
+  event.sender.once('destroyed', () => host.kill());
+  host.once('exit', () => { if (render !== host) return; render = null; if (!event.sender.isDestroyed()) event.sender.send('render-died'); });
 });
 
 // Aktualizacje z wydań na GitHubie. Nic nie pobiera się bez kliknięcia „Pobierz i zainstaluj”.

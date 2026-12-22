@@ -25,6 +25,7 @@
 {/if}
 <p class="muted">{t('“Add to the song” plays what you have and records the pads you press on top of it.')}</p>
 {#if app.level}<h3 class="divided">{t('Difficulty')}</h3><Arrange />{/if}
+{#if app.project.backing.some((x) => x.inst === 'drum')}<label class="field divided"><span>{t('Drums')}</span><select value={app.project.kit ?? ''} onchange={(e) => { const v = e.currentTarget.value; app.edit((p) => { if (v) p.kit = 'acoustic'; else delete p.kit; }); }}><option value="acoustic">{t('Acoustic drums')}</option><option value="">{t('Electronic drums')}</option></select></label>{/if}
 <h3 class="divided">{n ? t('Selected notes: {0}', n) : t('Edit notes')}</h3>
 {#if n || editor.canPaste}
   <div class="row two">

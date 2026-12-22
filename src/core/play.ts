@@ -1,4 +1,4 @@
-import { drumFor } from './midi';
+import { kitId } from './midi';
 import type { EngineIn, Trigger } from '../engine/protocol';
 import { newPad, padKey, patternTime, type BackingNote, type Pad, type PadSound, type Project } from './types';
 
@@ -13,10 +13,10 @@ export function padTrigger(key: string, s: PadSound, p: Shape, loop: number, at:
 }
 export const loopsOf = (pad: Pad, s: PadSound) => (pad.mode === 'loop' ? 0 : s.kind === 'sample' ? s.loop ?? 1 : 1);
 
-export function backingTrigger(n: BackingNote, key: string, at: number, speed = 1): Trigger {
+export function backingTrigger(n: BackingNote, key: string, at: number, speed = 1, kit?: Project['kit']): Trigger {
   return {
     t: 'trig', key, at, gain: n.vel, pan: 0, channel: 5, choke: 0, attack: 0, release: 0.05, mono: false,
-    src: n.inst === 'drum' ? { kind: 'sample', id: 'kit:' + drumFor(n.note), start: 0, end: 1, rate: 1, reverse: false, loop: 1 } : { kind: 'synth', inst: n.inst, note: n.note, dur: n.dur / speed },
+    src: n.inst === 'drum' ? { kind: 'sample', id: kitId(n.note, kit), start: 0, end: 1, rate: 1, reverse: false, loop: 1 } : { kind: 'synth', inst: n.inst, note: n.note, dur: n.dur / speed },
   };
 }
 
@@ -45,7 +45,7 @@ export function* orderSteps(p: Project, from: number, to: number): Generator<{ t
 export function songMessages(p: Project, id: SoundId, parts: { pads: boolean; backing: boolean }): EngineIn[] {
   const out: EngineIn[] = [];
   if (parts.backing) {
-    p.backing.forEach((n, i) => out.push(backingTrigger(n, `song:${i % 512}`, n.t)));
+    p.backing.forEach((n, i) => out.push(backingTrigger(n, `song:${i % 512}`, n.t, 1, p.kit)));
     for (const s of orderSteps(p, 0, patternTime(p) * p.seq.order.length)) out.push(...stepTriggers(p, s.pattern, s.i, s.t, 15 / p.bpm, id));
   }
   if (parts.pads) {

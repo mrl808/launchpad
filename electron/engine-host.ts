@@ -1,6 +1,7 @@
 /** Osobny proces z natywnym wyjściem dźwięku (RtAudio: ASIO i WASAPI na Windowsie, Core Audio na Macu). */
 import { Engine } from '../src/engine/dsp';
 import type { MessagePortMain } from 'electron';
+import { Plugins } from './vst';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { RtAudio } = require('audify');
 const API: Record<string, number> = { asio: 6, wasapi: 7, dummy: 9, core: 1 };
@@ -17,6 +18,9 @@ let faulted = 0;
 const rec = { on: false, channels: 0, rate: 48000, parts: [] as Float32Array[], frames: 0 };
 const REC_MAX = 600; // s
 const send = (m: object) => port?.postMessage(m);
+const plugins = new Plugins(send);
+let rate = 0;
+setInterval(() => plugins.poll(), 50).unref();
 /** Grający strumień się przerwał. Raz na strumień i osobno od `error`, czyli odmowy wykonania polecenia. */
 function fault(which: number, message: string): void {
   if (which !== generation || faulted === which) return;
@@ -40,7 +44,7 @@ function open(api: string, name: string, frames: number, queue: number, input: n
   rt = new RtAudio(API[api]);
   const dev = rt.getDevices().find((d: any) => d.name === name && d.outputChannels > 0);
   if (!dev) throw new Error(`Device not found: ${name}`);
-  const rate = dev.preferredSampleRate || (dev.sampleRates.includes(48000) ? 48000 : dev.sampleRates[0]) || 48000;
+  rate = dev.preferredSampleRate || (dev.sampleRates.includes(48000) ? 48000 : dev.sampleRates[0]) || 48000;
   const channels = Math.min(2, dev.outputChannels);
   // wejście otwieramy tylko na życzenie i tylko, gdy karta je ma
   const ins = input >= 0 && input + inChannels <= dev.inputChannels ? inChannels : 0;
@@ -58,7 +62,7 @@ function open(api: string, name: string, frames: number, queue: number, input: n
     0x2,
     (type: number, message: string) => { if (type > 1) fault(mine, message); },
   );
-  const eng = (engine = new Engine(rate, send));
+  const eng = (engine = new Engine(rate, send, plugins));
   const L = new Float32Array(size), R = new Float32Array(size);
   const pcm = Buffer.alloc(size * channels * 4);
   const mix = new Float32Array(pcm.buffer, pcm.byteOffset, size * channels);
@@ -120,6 +124,8 @@ process.parentPort.on('message', (e) => {
       else if (data.host === 'open') open(data.api, data.name, data.frames, data.queue, data.input ?? -1, data.channels ?? 1);
       else if (data.host === 'input') input(data.on);
       else if (data.host === 'close') { close(); send({ t: 'closed' }); }
+      else if (data.host === 'plugins') plugins.set(data.list, rate);
+      else if (data.host === 'editor') plugins.editor(data.id);
       else engine?.post(data);
     } catch (err) {
       if (data.host === 'open') close();

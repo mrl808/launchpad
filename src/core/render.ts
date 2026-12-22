@@ -1,4 +1,4 @@
-import { DEFAULT_FX, Engine } from '../engine/dsp';
+import { DEFAULT_FX, Engine, type PluginHost } from '../engine/dsp';
 import type { EngineIn, EngineOut } from '../engine/protocol';
 import type { Project } from './types';
 
@@ -7,10 +7,13 @@ type Progress = (x: number) => void;
 
 /** Liczy dźwięk tym samym silnikiem, ale tak szybko, jak pozwala komputer. Kończy się, gdy ucichnie pogłos.
  *  Zajmuje cały wątek, więc program woła to przez `background.ts`. */
-export function renderAudio(p: Project, msgs: EngineIn[], bufs: Map<string, Buf>, o: { rate?: number; tail?: number; dry?: boolean; progress?: Progress } = {}): { l: Float32Array[]; r: Float32Array[]; rate: number } {
+export function renderAudio(p: Project, msgs: EngineIn[], bufs: Map<string, Buf>, o: { rate?: number; tail?: number; dry?: boolean; host?: PluginHost; progress?: Progress } = {}): { l: Float32Array[]; r: Float32Array[]; rate: number } {
   const rate = o.rate ?? 44100, block = 512;
   let voices = 0;
-  const e = new Engine(rate, (m: EngineOut) => { if (m.t === 'time') voices = m.voices; });
+  const e = new Engine(rate, (m: EngineOut) => { if (m.t === 'time') voices = m.voices; }, o.host);
+  const routes = o.host ? (p.plugins ?? []).filter((x) => x.kind === 'inst' || !o.dry).map(({ id, kind, target }) => ({ id, kind, target })) : [];
+  for (const x of p.plugins ?? []) o.host?.reset(x.id); // echo i pogłos z poprzedniego pliku
+  e.post({ t: 'plugins', list: routes, bpm: p.bpm });
   for (const [id, b] of bufs) e.post({ t: 'load', id, ...b });
   if (!o.dry) p.channels.forEach((c, i) => e.post({ t: 'channel', i, gain: c.mute ? 0 : c.volume, delay: c.delay, reverb: c.reverb }));
   e.post({ t: 'fx', fx: { ...DEFAULT_FX, volume: o.dry ? 1 : DEFAULT_FX.volume, delayTime: Math.min(1.9, 45 / p.bpm) } });

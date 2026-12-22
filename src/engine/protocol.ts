@@ -1,6 +1,9 @@
 /** Wspólny protokół silnika: ten sam dla AudioWorklet i dla procesu ASIO. */
-export type Instrument = 'piano' | 'epiano' | 'organ' | 'strings' | 'bass' | 'lead' | 'pluck' | 'bell';
-export const INSTRUMENTS: Instrument[] = ['piano', 'epiano', 'organ', 'strings', 'bass', 'lead', 'pluck', 'bell'];
+export type BuiltIn = 'piano' | 'epiano' | 'organ' | 'strings' | 'bass' | 'lead' | 'pluck' | 'bell' | 'upright' | 'church' | 'marimba' | 'vibes' | 'harp';
+/** `vst:` + identyfikator wtyczki w projekcie. */
+export type Instrument = BuiltIn | `vst:${string}`;
+/** Pierwsze osiem wybiera się bocznymi przyciskami urządzenia, więc nowe dochodzą na końcu. */
+export const INSTRUMENTS: BuiltIn[] = ['piano', 'epiano', 'organ', 'strings', 'bass', 'lead', 'pluck', 'bell', 'upright', 'church', 'marimba', 'vibes', 'harp'];
 
 export interface SampleSource {
   kind: 'sample'; id: string;
@@ -21,7 +24,15 @@ export interface Trigger {
   at?: number;
 }
 export interface Fx { volume: number; filter: number; reso: number; delayTime: number; delayFb: number; stutter: number; crush: number }
+/** Wtyczka w torze dźwięku. Efekt stoi na kanale 0–7 albo na końcu (`master`). */
+export interface Route { id: string; kind: 'inst' | 'fx'; target: number | 'master' }
+/** Wtyczka do wczytania. `owner`: projekt, `state`: jej ustawienia (base64). */
+export interface PluginSpec extends Route { owner: string; name: string; path: string; cid: string; state?: string }
+export interface PluginEvent { t: 'plugin'; id: string; owner: string; type: 'loading' | 'ready' | 'failed' | 'state' | 'note'; message?: string; state?: string }
+/** Wtyczka znaleziona na tym komputerze. */
+export interface PluginFile { path: string; cid: string; name: string; vendor: string; inst: boolean }
 export type EngineIn =
+  | { t: 'plugins'; list: Route[]; bpm: number }
   | { t: 'load'; id: string; rate: number; l: Float32Array; r: Float32Array | null }
   | { t: 'unload'; id: string }
   | Trigger

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { envelope, findBeats, findHits, findTempo } from '../src/core/analyze';
 import { autoSong, cuts } from '../src/core/autosong';
 import { importSong } from '../src/core/files';
-import { drawShow, newGame, SHOWS, type Show } from '../src/core/games';
+import { drawShow, GAME_ORDER, newGame, SHOWS, type Show } from '../src/core/games';
+import { Blocks, Jumper, Pong, Snake } from '../src/core/arcade';
 import { fromLights, newLights, preset, PRESETS, toLights } from '../src/core/lights';
 import { thin } from '../src/core/midi';
 import { orderSteps, songMessages } from '../src/core/play';
@@ -148,6 +149,55 @@ describe('nauka i gry', () => {
   it('Lights out: te same naciśnięcia rozwiązują układ', () => {
     let k = 0; const seq = [0, 0.5], g = newGame('lights', 0, () => {}, () => seq[k++ % 2]);
     g.press(0, 0, 1); expect(g.score).toBe(0); g.press(4, 0, 1); expect(g.score).toBe(1);
+  });
+  it('Skoczek: poziom da się przejść, a bez skoku traci się życia', () => {
+    const g = new Jumper(0, () => {}, () => 0.5);
+    g.press(7, 7, 0);
+    let t = 0, jump = 0, far = 0;
+    // prosty gracz: biegnie w prawo i skacze przed przeszkodą, dziurą albo wrogiem
+    for (; t < 400 && g.round === 1 && !g.over; t += 1 / 60) {
+      g.tick(t); far = Math.max(far, g.x);
+      if (jump && t > jump) { g.release(0, 0); jump = 0; }
+      const row = Math.round(g.y), ahead = Math.floor(g.x + 1.3);
+      const danger = g.solid(row, ahead) || ![1, 2, 3, 4, 5, 6, 7].some((r) => r > row && g.solid(r, ahead)) || g.foes.some((e) => Math.abs(e.y - g.y) < 1 && e.x > g.x && e.x - g.x < 2);
+      if (!jump && danger) { g.press(0, 0, t); jump = t + 0.42; }
+    }
+    expect(far).toBeGreaterThan(148); expect(g.round).toBe(2); expect(g.score).toBeGreaterThan(10);
+    const idle = new Jumper(0, () => {}, () => 0.5); idle.press(7, 7, 0);
+    for (let k = 0; k < 60 * 60 && !idle.over; k++) idle.tick(k / 60);
+    expect(idle.over).toBe(true);
+  });
+  it('Klocki: pełny rząd znika i daje punkt', () => {
+    const g = new Blocks(0, () => {}, () => 0.5);
+    g.board[7].fill(1); g.board[7][0] = 0; g.board[6][3] = 1;
+    // zrzut czegokolwiek nie zapełni kolumny 0, dopiero ręczne domknięcie
+    g.board[7][0] = 1; g.press(0, 7, 0);
+    for (let k = 0; k < 40; k++) g.tick(k / 60);
+    expect(g.score).toBe(1); expect(g.board[7].every(Boolean)).toBe(false);
+    for (let k = 40; k < 9000 && !g.over; k++) { g.tick(k / 60); if (k % 30 === 0) g.press(0, 7, k / 60); }
+    expect(g.over).toBe(true);
+  });
+  it('Ping-pong: kto pilnuje piłki, wygrywa punkty, kto stoi, przegrywa', () => {
+    let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const g = new Pong(0, () => {}, rnd), idle = new Pong(0, () => {}, rnd);
+    for (let k = 0; k < 60 * 120; k++) { g.press(7, Math.floor(g.x), k / 60); g.tick(k / 60); }
+    expect(g.score).toBeGreaterThan(g.lost);
+    idle.press(7, 0, 0); for (let k = 0; k < 60 * 300 && !idle.over; k++) idle.tick(k / 60);
+    expect(idle.over).toBe(true);
+  });
+  it('Wąż: skręca do pada, je i rośnie, ginie od ugryzienia', () => {
+    const g = new Snake(0, () => {}, () => 0); // jedzenie w pierwszym wolnym polu
+    expect(g.food).toBe(0);
+    let k = 0; const run = (n: number) => { for (const end = k + n; k < end; k++) g.tick(k / 60); };
+    g.press(0, 3, 0); run(60); expect(g.body[0][1]).toBe(3); expect(g.body[0][0]).toBeLessThan(4);
+    while (g.body[0][0] !== 0) run(1);
+    g.press(7, 0, 0); while (!g.score && k < 2000) run(1);
+    expect(g.score).toBe(1); expect(g.body.length).toBe(4);
+    g.body = [[4, 4], [3, 4], [5, 4], [4, 3], [4, 5], [0, 0]]; run(60);
+    expect(g.over).toBe(true);
+  });
+  it('wszystkie gry rysują tylko pady siatki', () => {
+    for (const id of GAME_ORDER) { let s = 7; const f = new Int32Array(81), g = newGame(id, 0, () => {}, () => (s = (s * 16807) % 2147483647) / 2147483647); for (let t = 0; t < 5; t += 0.1) { g.tick(t); g.draw(f, t); } expect(f.some(Boolean)).toBe(true); for (let i = 0; i < 81; i++) if (i < 9 || i % 9 === 8) expect(f[i]).toBe(0); }
   });
   it('Catch: zegar rusza od trafienia', () => {
     const g = newGame('catch', 0, () => {}, () => 0.5); expect(g.left(99)).toBe(30);

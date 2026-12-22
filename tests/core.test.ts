@@ -4,10 +4,12 @@ import { builtins, notes } from '../src/core/songs';
 import { midiProject, parseMidi } from '../src/core/midi';
 import { exportLpad, importSong } from '../src/core/files';
 import { PALETTE } from '../src/core/palette';
-import { cell, padCell } from '../src/core/types';
+import { cell, cleanPlugins, padCell } from '../src/core/types';
 import { FLASH, identify, legacy, rankPort, toRedGreen } from '../src/midi/launchpad';
-import { Engine } from '../src/engine/dsp';
-import type { EngineOut, Trigger } from '../src/engine/protocol';
+import { Engine, type PluginHost } from '../src/engine/dsp';
+import { INSTRUMENTS, type EngineOut, type Route, type Trigger } from '../src/engine/protocol';
+import { fileOf, spare, zoneFor, zoneIds } from '../src/engine/instruments';
+import { existsSync } from 'node:fs';
 
 describe('wbudowane utwory', () => {
   it('głosy mają równą długość i trafiają w istniejące pady', () => {
@@ -133,7 +135,7 @@ describe('silnik', () => {
   it('wszystkie efekty i instrumenty dają skończony, ograniczony sygnał', () => {
     const { e, run } = make();
     e.post({ t: 'channel', i: 0, gain: 1, delay: 1, reverb: 1 });
-    for (const inst of ['piano', 'epiano', 'organ', 'strings', 'bass', 'lead', 'pluck', 'bell'] as const) for (const note of [30, 60, 100]) e.post(trig({ key: inst + note, src: { kind: 'synth', inst, note } }));
+    for (const inst of INSTRUMENTS) for (const note of [30, 60, 100]) e.post(trig({ key: inst + note, src: { kind: 'synth', inst, note } }));
     for (const filter of [-1, -0.4, 0.4, 1]) { e.post({ t: 'fx', fx: { volume: 1, filter, reso: 1, delayTime: 0.1, delayFb: 0.8, stutter: filter > 0.5 ? 0.1 : 0, crush: 0.5 } }); const l = run(12800); expect(l.every((x) => Number.isFinite(x) && Math.abs(x) <= 1)).toBe(true); expect(l.some((x) => Math.abs(x) > 1e-4)).toBe(true); }
   });
   it('nagrywa wynik', () => {
@@ -142,5 +144,60 @@ describe('silnik', () => {
     const rec = out.filter((m) => m.t === 'rec');
     expect(rec.reduce((s, m) => s + (m.t === 'rec' ? m.l.length : 0), 0)).toBe(29952);
     expect(rec.at(-1)).toMatchObject({ done: true });
+  });
+  it('nagrany instrument gra z najbliższej nuty, a pętla podtrzymuje dźwięk', () => {
+    for (const i of INSTRUMENTS) for (const id of zoneIds(i)) expect(existsSync(`public/${fileOf(id)}`), id).toBe(true);
+    const inst = INSTRUMENTS.find((i) => zoneFor(i, 60)?.zone.b)!, { id, zone } = zoneFor(inst, 60)!;
+    const { e, run } = make();
+    e.post({ t: 'load', id, rate: 48000, l: new Float32Array(zone.b! + 10).fill(0.5), r: null });
+    e.post(trig({ src: { kind: 'synth', inst, note: 60 } }));
+    expect(Math.abs(run(Math.ceil((zone.b! * 2) / 128) * 128).at(-1)!)).toBeGreaterThan(0.05);
+    expect(spare('kit:ac-kick')).toBe('kit:kick');
+  });
+  describe('wtyczki', () => {
+    const setup = (list: Route[], host = true) => {
+      const log: string[] = [], out: EngineOut[] = [];
+      let frame = 0;
+      const fake: PluginHost = {
+        ready: () => true, note: (id, on, note, _v, at) => log.push(`${id} ${on ? '+' : '-'}${note} ${frame + at}`), reset: () => {},
+        process: (id, l, r) => { for (const b of [l, r]) for (let i = 0; i < b.length; i++) b[i] = id === 'syn' ? 0.25 : b[i] * 0.5; return true; },
+      };
+      const e = new Engine(48000, (m) => out.push(m), host ? fake : null);
+      e.post({ t: 'fx', fx: { volume: 0.8, filter: 0, reso: 0, delayTime: 0.3, delayFb: 0, stutter: 0, crush: 0 } });
+      e.post({ t: 'plugins', list, bpm: 120 });
+      const run = (n: number) => { const l = new Float32Array(128), r = new Float32Array(128); for (const end = frame + n; frame < end; frame += 128) e.process(l, r); return l.at(-1)!; };
+      return { e, log, run, ends: () => out.filter((m) => m.t === 'end').length };
+    };
+    const syn: Route = { id: 'syn', kind: 'inst', target: 0 }, note = (o: Partial<Trigger> = {}, n = 60) => trig({ src: { kind: 'synth', inst: 'vst:syn', note: n }, ...o });
+    it('nuty trafiają w próbkę i kończą się raz', () => {
+      const { e, log, run, ends } = setup([syn]);
+      e.post(note({ at: 300 / 48000 })); e.post({ t: 'off', key: 'k', at: 1000 / 48000 }); run(2048);
+      expect(log).toEqual(['syn +60 300', 'syn -60 1000']); expect(ends()).toBe(1);
+    });
+    it('długość nuty, choke i dwa pady na tej samej nucie', () => {
+      const { e, log, run } = setup([syn]);
+      e.post(trig({ src: { kind: 'synth', inst: 'vst:syn', note: 50, dur: 0.01 } })); run(1280);
+      expect(log.splice(0)).toEqual(['syn +50 0', 'syn -50 480']);
+      e.post(note({ key: 'a', choke: 1 })); e.post(note({ key: 'b', choke: 1 }, 64)); run(1280);
+      expect(log.splice(0).map((x) => x.split(' ')[1])).toEqual(['+60', '-60', '+64']);
+      e.post({ t: 'panic' }); expect(log.splice(0)).toHaveLength(1);
+    });
+    it('efekt działa na swoim kanale albo na całości', () => {
+      const level = (list: Route[], channel = 0) => { const { e, run } = setup([syn, ...list]); e.post(note({ channel })); return Math.abs(run(4096)); };
+      const dry = level([]);
+      expect(dry).toBeGreaterThan(0.1);
+      expect(level([{ id: 'fx', kind: 'fx', target: 0 }]) / dry).toBeCloseTo(0.5, 1);
+      expect(level([{ id: 'fx', kind: 'fx', target: 0 }], 1) / dry).toBeCloseTo(1, 1);
+      expect(level([{ id: 'fx', kind: 'fx', target: 'master' }], 1) / dry).toBeCloseTo(0.5, 1);
+    });
+    it('usunięta wtyczka puszcza nuty, a bez gospodarza gra pianino', () => {
+      const a = setup([syn]); a.e.post(note()); a.run(128); a.e.post({ t: 'plugins', list: [], bpm: 120 }); expect(a.ends()).toBe(1);
+      const b = setup([syn], false); b.e.post(note()); expect(Number.isFinite(b.run(1280))).toBe(true); expect(b.ends()).toBe(0);
+    });
+    it('z cudzego pliku bierze tylko poprawne wpisy', () => {
+      const cid = 'A'.repeat(32);
+      expect(cleanPlugins('x')).toEqual([]);
+      expect(cleanPlugins([null, { id: '../x', cid }, { id: 'a', cid: 'zz' }, { id: 'a', cid, name: 'N', kind: 'inst', target: 99, path: 'C:/zle.vst3' }])).toEqual([{ id: 'a', cid, name: 'N', kind: 'inst', target: 'master' }]);
+    });
   });
 });

@@ -1,5 +1,5 @@
 import workletUrl from './worklet.ts?worker&url';
-import type { EngineIn, EngineOut } from './protocol';
+import type { EngineIn, EngineOut, PluginEvent, PluginFile, PluginSpec } from './protocol';
 import { KIT, renderDrum } from './drums';
 
 /** Stan aktualizacji programu. `portable`: wersja, która nie zaktualizuje się sama i trzeba ją pobrać. */
@@ -14,7 +14,7 @@ export interface OutputInfo { api: string; name: string; rate: number; latencyMs
 export interface NativeStatus { t: 'opened'; rate: number; frames: number; latency: number }
 
 declare global {
-  interface Window { desktop?: { native: true; platform?: string; connect(): void; updates?: { check(): void; install(): void; listen(fn: (x: UpdateInfo) => void): void } } }
+  interface Window { desktop?: { native: true; platform?: string; connect(): void; updates?: { check(): void; install(): void; listen(fn: (x: UpdateInfo) => void): void }; vst?: { scan(folders: string[]): Promise<{ list: PluginFile[]; bad: string[] }>; folder(): Promise<string | null>; render(on: boolean): void; died(fn: () => void): void } } }
 }
 
 /** Łączy interfejs z silnikiem, niezależnie od tego, gdzie on działa. */
@@ -22,6 +22,9 @@ export class EngineClient {
   onEnd: (key: string) => void = () => {};
   onRec: (l: Float32Array, r: Float32Array, done: boolean) => void = () => {};
   onNativeError: (msg: string) => void = () => {};
+  onPlugin: (m: PluginEvent) => void = () => {};
+  /** Proces dźwięku zginął; `id` to wtyczka, która się wtedy wczytywała. */
+  onCrash: (id: string | null) => void = () => {};
   peak = 0;
   rate = 48000;
   info: OutputInfo | null = null;
@@ -35,6 +38,9 @@ export class EngineClient {
   private samples = new Map<string, { l: Float32Array; r: Float32Array | null; rate: number }>();
   private state = new Map<string, EngineIn>();
   private offset: number | null = null;
+  private plugins: PluginSpec[] = [];
+  private bpm = 120;
+  private loading: string | null = null;
 
   /** Szacowany bieżący czas silnika (s). */
   now(): number { return this.offset === null ? 0 : performance.now() / 1000 + this.offset; }
@@ -49,6 +55,14 @@ export class EngineClient {
     this.samples.set(id, { l, r, rate });
     this.send?.({ t: 'load', id, l, r, rate });
   }
+  /** Wtyczki grają tylko w osobnym procesie dźwięku, czyli przez WASAPI albo ASIO. */
+  setPlugins(list: PluginSpec[], bpm: number): void { this.plugins = list; this.bpm = bpm; this.sendPlugins(); }
+  private sendPlugins(): void {
+    if (!this.send || !this.port || this.ctx) return;
+    this.port.postMessage({ host: 'plugins', list: this.plugins });
+    this.send({ t: 'plugins', list: this.plugins.map(({ id, kind, target }) => ({ id, kind, target })), bpm: this.bpm });
+  }
+  openEditor(id: string): void { this.port?.postMessage({ host: 'editor', id }); }
   has(id: string): boolean { return this.samples.has(id); }
   get(id: string) { return this.samples.get(id); }
   unload(id: string): void { this.samples.delete(id); this.send?.({ t: 'unload', id }); }
@@ -70,11 +84,13 @@ export class EngineClient {
     this.send = send;
     for (const [id, s] of this.samples) send({ t: 'load', id, ...s });
     for (const m of this.state.values()) send(m);
+    this.sendPlugins();
   }
 
   async open(cfg: OutputConfig): Promise<OutputInfo> {
     await this.close();
     if (cfg.api === 'web' || cfg.api === 'device') {
+      this.port?.postMessage({ host: 'plugins', list: [] });
       const sink = cfg.api === 'device' ? (await this.outputs()).find((d) => d.label === cfg.name) : null;
       if (sink === undefined) throw new Error('No sound card found');
       const ctx = new AudioContext({ latencyHint: 'interactive', ...(sink && { sinkId: sink.deviceId }) });
@@ -144,8 +160,13 @@ export class EngineClient {
       const m = e.data;
       if (m.t === 'died') {
         this.port = null; this.send = null;
+        this.onCrash(this.loading); this.loading = null;
         if (this.pending) { this.pending.reject(new Error('The driver closed the audio process')); this.pending = null; }
         else this.onNativeError('The audio driver stopped working');
+      } else if (m.t === 'plugin') {
+        if (m.type === 'loading') this.loading = m.id; else if (m.type === 'ready' || m.type === 'failed') this.loading = null;
+        if (m.state) this.plugins = this.plugins.map((p) => (p.id === m.id && p.owner === m.owner ? { ...p, state: m.state } : p)); // dla nowego procesu
+        this.onPlugin(m);
       } else if (m.t === 'fault') {
         // przy otwieraniu i zamykaniu to wiadomość o strumieniu, którego i tak już nie będzie
         if (this.pending && !this.pending.want.startsWith('input')) return;
