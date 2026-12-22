@@ -36,22 +36,24 @@ Opis funkcji i budowy kodu: `README.md`.
 
 ## Do zrobienia
 
-1. **Wydanie 0.9.2** zlecone 22.12.2026. Pierwsza próba nie wyszła, bo GitHub nie przydzielił Maca; ponowiona (przebieg 51087364253).
-   Gdy to się powtarza: `gh api -X POST …/runs/{id}/rerun-failed-jobs`. **0.9.3** też zlecone: scalić
-   i opublikować dopiero, gdy 0.9.2 jest w Releases (kolejność ma znaczenie dla aktualizacji). Następne tylko na prośbę użytkownika:
-   `npm version patch --no-git-tag-version`, scalenie do `master`, workflow `build.yml` z `publish=true` (uruchomienie z sesji działa).
-   Wersja 1.0.0 dopiero po udanych testach z punktów 2 i 3.
-   0.9.3 to commit `91985f0`: scalić do master dokładnie jego, bez późniejszej zmiany adresów.
-   Fork odłączony 22.12.2026, wydania 0.9.0 i 0.9.1 zostały. Repozytorium dostaje nazwę `launchpad-studio`: użytkownik zmienia ją sam
-   (*Settings → General → Repository name*) **po wydaniu 0.9.3**. Adresy w plikach są już nowe i wejdą do następnej wersji.
-   Starsze wersje korzystają z przekierowania GitHuba, więc nie zakładać nowego repozytorium o nazwie `launchpad`.
-   Ustawień repozytorium (nazwa, opis) nie da się zmienić z sesji w chmurze.
+1. **Wydanie 0.9.3** zlecone 22.12.2026 (przebieg 51096392712, `master` = `91985f0`); sprawdzić, czy jest w Releases. 0.9.2 wyszło tego samego dnia.
+   Gdy GitHub nie przydzieli Maca („not acquired by Runner”): `gh api -X POST …/runs/{id}/rerun-failed-jobs`.
+   Następne wydania tylko na prośbę użytkownika: `npm version patch --no-git-tag-version`, scalenie do `master`,
+   workflow `build.yml` z `publish=true`. Wersja 1.0.0 dopiero po udanych testach z punktów 2 i 3.
+   Fork odłączony, repozytorium nazywa się od 22.12.2026 `launchpad-studio`. Wersje do 0.9.3 mają stary adres i korzystają
+   z przekierowania GitHuba, więc nie zakładać nowego repozytorium o nazwie `launchpad`. Nowe adresy są na gałęzi, wejdą do następnej wersji.
+   Do zmiany opis repozytorium (*About*), nadal jest z pierwowzoru. Z sesji w chmurze się nie da, lokalnie przez `gh repo edit`:
+   opis `Launchpad Studio: play, loop, record and learn songs on a Novation Launchpad. MP3, MIDI and UniPack import, ASIO. Windows, Linux, Mac.`,
+   strona `https://github.com/mrl808/launchpad-studio/releases`, tematy launchpad, novation, midi, asio, unipack, sequencer, looper, music, electron, svelte.
 2. **Test na prawdziwym sprzęcie** (Windows, Launchpad Mini, 22.12.2026): program wykrywa urządzenie, diody zmieniają kolory, gra działa,
    ASIO gra. Znaleziony błąd: zmiana karty w panelu sterownika ASIO przełączała na wyjście systemowe i zapisywała to jako wybór.
    Poprawka jest w 0.9.3 (`recover` w `app.svelte.ts`), do sprawdzenia na sprzęcie. Zostało:
+   - zmiana karty i bufora w panelu ASIO w trakcie gry: dźwięk ma wrócić sam, a wybór zostać,
    - czy przy ASIO nic nie trzeszczy i przy jakim buforze, nagrywanie z wejścia ASIO,
    - klawiatura MIDI i malowanie świateł z Launchpada, miganie,
    - czy program sam znajduje i instaluje aktualizację.
+   Użytkownik przenosi się do VS Code na Windowsie, żeby testować z Claude na miejscu (`npm run app`); pady naciska i słucha sam.
+   Lokalnych sampli i nagrań nie dodawać do repozytorium, jest publiczne.
 3. **Test prawdziwej paczki UniPack**, najlepiej tej, której użytkownik chce używać. Format jest już sprawdzony z kodem UniPada (niżej),
    ale żadna prawdziwa paczka nie była jeszcze wczytana.
 
@@ -84,6 +86,9 @@ Import i odtwarzanie porównano z kodem `kimjisub/unipad-android` i jego zestawe
 Lepsze cięcie muzyki bez wyraźnych uderzeń, rozdzielanie instrumentów, praca offline w przeglądarce.
 
 ## Testy
+
+Od npm 12 skrypty bibliotek wymagają zgody; jest w `package.json` (`allowScripts`, z numerem wersji: po aktualizacji
+`audify` lub `esbuild` trzeba ją odnowić). Bez niej nie ma ASIO. Nie używać `npm audit fix --force`: cofa electron-builder do starej wersji.
 
 ```
 npm test                       # testy jednostkowe
