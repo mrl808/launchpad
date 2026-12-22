@@ -24,11 +24,11 @@ if (!page) fail('okno się nie pokazało');
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
 const inPage = (f) => new Promise((resolve) => {
-  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id === 1) resolve(m.result.exceptionDetails ? fail(JSON.stringify(m.result.exceptionDetails)) : m.result.result.value); };
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id === 1) resolve(m.error ? null : m.result.exceptionDetails ? fail(JSON.stringify(m.result.exceptionDetails)) : m.result.result.value); };
   ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: `(${f})()`, awaitPromise: true, returnByValue: true } }));
 });
 setTimeout(() => fail('program nie odpowiada'), 60000).unref();
-const got = await inPage(async () => {
+const probe = async () => {
   for (let i = 0; i < 100 && document.querySelectorAll('.cell').length < 80; i++) await new Promise((r) => setTimeout(r, 100));
   const late = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
   const midi = await Promise.race([navigator.requestMIDIAccess({ sysex: true }).then(() => 'działa', (e) => String(e)), late(5000, 'brak odpowiedzi')]);
@@ -52,7 +52,11 @@ const got = await inPage(async () => {
   const playing = opened?.t === 'opened' && await Promise.race([new Promise((r) => { port.onmessage = ({ data }) => { if (data.t === 'time' && data.time > 0.3) r(true); }; }), late(12000, false)]);
   if (opened) await ask({ host: 'close' }, 'closed');
   return { title: document.title, pads: document.querySelectorAll('.cell').length, midi, cards, opened, playing };
-});
+};
+// okno złapane w trakcie wczytywania gubi pierwsze pytanie
+let got = await inPage(probe);
+for (let i = 0; i < 5 && !got; i++) { await wait(1000); got = await inPage(probe); }
+if (!got) fail('okno nie odpowiada na pytania');
 console.log(JSON.stringify(got, null, 1));
 if (got.title !== 'Launchpad Studio' || got.pads !== 80) fail('zła zawartość okna');
 if (got.cards.t !== 'devices') fail('natywny dźwięk się nie wczytał');

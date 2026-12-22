@@ -60,11 +60,16 @@
     "portable": {
       "artifactName": "Launchpad-Studio-Portable-${version}.exe"
     },
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
     "linux": {
       "icon": "build/icon.png",
       "executableName": "launchpad-studio",
       "syncDesktopName": true,
       "files": [
+        "dist/**",
+        "dist-electron/**",
         "!**/node_modules/audify/**"
       ],
       "category": "AudioVideo",
