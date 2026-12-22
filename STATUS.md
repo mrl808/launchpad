@@ -1,6 +1,6 @@
 # Status projektu (22.12.2026)
 
-Na `master` jest wersja 0.9.2 (Windows, Linux, Mac): 0.9.1 oraz osobny wątek dla eksportu i analizy nagrań.
+Wersja 0.9.3: 0.9.2 (osobny wątek dla eksportu i analizy nagrań) oraz poprawki ASIO i okna ustawień.
 Opis funkcji i budowy kodu: `README.md`.
 
 ## Ustalenia z użytkownikiem
@@ -37,12 +37,13 @@ Opis funkcji i budowy kodu: `README.md`.
 ## Do zrobienia
 
 1. **Wydanie 0.9.2** zlecone 22.12.2026. Pierwsza próba nie wyszła, bo GitHub nie przydzielił Maca; ponowiona (przebieg 51087364253).
-   Gdy to się powtarza: `gh api -X POST …/runs/{id}/rerun-failed-jobs`. Poprawki ASIO i ustawień z gałęzi czekają na 0.9.3, tylko na prośbę użytkownika:
+   Gdy to się powtarza: `gh api -X POST …/runs/{id}/rerun-failed-jobs`. **0.9.3** też zlecone: scalić
+   i opublikować dopiero, gdy 0.9.2 jest w Releases (kolejność ma znaczenie dla aktualizacji). Następne tylko na prośbę użytkownika:
    `npm version patch --no-git-tag-version`, scalenie do `master`, workflow `build.yml` z `publish=true` (uruchomienie z sesji działa).
    Wersja 1.0.0 dopiero po udanych testach z punktów 2 i 3.
 2. **Test na prawdziwym sprzęcie** (Windows, Launchpad Mini, 22.12.2026): program wykrywa urządzenie, diody zmieniają kolory, gra działa,
    ASIO gra. Znaleziony błąd: zmiana karty w panelu sterownika ASIO przełączała na wyjście systemowe i zapisywała to jako wybór.
-   Poprawka jest na gałęzi (`recover` w `app.svelte.ts`), do sprawdzenia na sprzęcie. Zostało:
+   Poprawka jest w 0.9.3 (`recover` w `app.svelte.ts`), do sprawdzenia na sprzęcie. Zostało:
    - czy przy ASIO nic nie trzeszczy i przy jakim buforze, nagrywanie z wejścia ASIO,
    - klawiatura MIDI i malowanie świateł z Launchpada, miganie,
    - czy program sam znajduje i instaluje aktualizację.
