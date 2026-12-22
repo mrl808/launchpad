@@ -41,6 +41,9 @@ Opis funkcji i budowy kodu: `README.md`.
    i opublikować dopiero, gdy 0.9.2 jest w Releases (kolejność ma znaczenie dla aktualizacji). Następne tylko na prośbę użytkownika:
    `npm version patch --no-git-tag-version`, scalenie do `master`, workflow `build.yml` z `publish=true` (uruchomienie z sesji działa).
    Wersja 1.0.0 dopiero po udanych testach z punktów 2 i 3.
+   Po 0.9.3 użytkownik może odłączyć fork (*Settings → General → Danger Zone → Leave fork network*, nieodwracalne) i zmienić opis
+   repozytorium; z sesji w chmurze ustawień repozytorium nie da się zmienić. Po odłączeniu sprawdzić, czy wydania zostały,
+   bo z nich korzysta aktualizacja w programie.
 2. **Test na prawdziwym sprzęcie** (Windows, Launchpad Mini, 22.12.2026): program wykrywa urządzenie, diody zmieniają kolory, gra działa,
    ASIO gra. Znaleziony błąd: zmiana karty w panelu sterownika ASIO przełączała na wyjście systemowe i zapisywała to jako wybór.
    Poprawka jest w 0.9.3 (`recover` w `app.svelte.ts`), do sprawdzenia na sprzęcie. Zostało:

@@ -3,8 +3,6 @@
 Granie na padach, pętle, sekwencer, nauka utworów i kolejka utworów na Novation Launchpad.
 Działa na Windowsie (także przez **ASIO**), Linuksie i Macu oraz w Chrome i Edge.
 
-Projekt wyrósł z [temamagic/launchpad](https://github.com/temamagic/launchpad).
-
 ## Uruchomienie
 
 Programy są w [Releases](https://github.com/mrl808/launchpad/releases):
@@ -118,4 +116,11 @@ po zgodzie, tak samo AppImage. Wersja przenośna, `.deb`, `.pacman` i Mac otwier
 - `tests/smoke.mjs`: próba gotowego programu na każdym systemie (okno, import i eksport w osobnym wątku, Web MIDI, dźwięk)
 - `tests/windows-install.ps1`: próba instalacji, uruchomienia i odinstalowania na Windowsie w GitHub Actions
 
-Testy: `npm test`, typy: `npm run check`. Licencja: GPLv3. Logo i nazwa [Binary Drift Interactive](https://binarydrift.org/) (`public/binarydrift.webp`) należą do studia i nie są objęte tą licencją.
+Testy: `npm test`, typy: `npm run check`.
+
+## Pochodzenie i licencja
+
+Początkiem był [temamagic/launchpad](https://github.com/temamagic/launchpad) (2023), prosty launchpad w przeglądarce.
+Launchpad Studio rozwija się od tamtej pory osobno. Autorzy pierwszej wersji są w historii zmian.
+
+Licencja: GPLv3, taka sama jak w pierwowzorze. Logo i nazwa [Binary Drift Interactive](https://binarydrift.org/) (`public/binarydrift.webp`) należą do studia i nie są objęte tą licencją.
