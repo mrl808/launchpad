@@ -1,6 +1,6 @@
 # Status projektu (22.12.2026)
 
-Całość jest na `master`, poza poprawkami zgodności UniPack: te czekają na gałęzi `claude/nice-goodall-dnajn1`.
+Całość jest na `master`, razem z poprawkami zgodności UniPack.
 Opis funkcji i budowy kodu: `README.md`.
 
 ## Ustalenia z użytkownikiem
@@ -21,7 +21,7 @@ Opis funkcji i budowy kodu: `README.md`.
 ## Do zrobienia
 
 1. **Wydanie 1.0.0.** Tag `v1.0.0`, pliki `Setup` i `Portable` z najnowszego udanego przebiegu Actions
-   (artefakt z `208f8d2` nie ma poprawek UniPack z gałęzi `claude/nice-goodall-dnajn1`). Poprzednia sesja dostała 403:
+   (artefakt z `208f8d2` nie ma poprawek UniPack; mają je przebiegi od `a5f37b8`, np. 51012387570). Poprzednia sesja dostała 403:
    „Creating, editing, or deleting releases is not permitted for this session type”, a pobranie artefaktu blokowała sieć
    (`productionresultssa7.blob.core.windows.net`, w kolejnej sesji tak samo). Jeśli nowa sesja ma to samo, wydanie publikuje użytkownik ręcznie:
    https://github.com/mrl808/launchpad/releases/new?tag=v1.0.0
