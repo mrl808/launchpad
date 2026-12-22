@@ -1,7 +1,7 @@
 import { unzip, zip, strToU8, strFromU8, type AsyncZippable } from 'fflate';
 import { newProject, uid, type Project } from './types';
 import { midiProject } from './midi';
-import { readUnipack, type Imported } from './unipack';
+import { decodeText, readUnipack, type Imported } from './unipack';
 
 const MAX = 600 * 1024 * 1024;
 export async function importSong(name: string, data: Uint8Array): Promise<Imported> {
@@ -10,7 +10,25 @@ export async function importSong(name: string, data: Uint8Array): Promise<Import
   const entries = await new Promise<Record<string, Uint8Array>>((ok, no) =>
     unzip(data, { filter: (f) => { total += f.originalSize; if (total > MAX) throw new Error('Archiwum jest za duże'); return true; } }, (e, r) => (e ? no(new Error('Nie da się otworzyć tego archiwum')) : ok(r))));
   if (entries['project.json']) return readLpad(entries);
-  return readUnipack(entries, name.replace(/\.\w+$/, ''));
+  return readUnipack(fixNames(entries, data), name.replace(/\.\w+$/, ''));
+}
+
+/** Nazwy bez znacznika UTF-8 fflate czyta jako Latin-1; w koreańskich paczkach to zwykle CP949. */
+function fixNames(entries: Record<string, Uint8Array>, data: Uint8Array): Record<string, Uint8Array> {
+  const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  let end = data.length - 22;
+  while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) return entries;
+  const out = { ...entries };
+  for (let o = v.getUint32(end + 16, true), n = v.getUint16(end + 10, true); n > 0 && o + 46 <= data.length && v.getUint32(o, true) === 0x02014b50; n--) {
+    const len = v.getUint16(o + 28, true), raw = data.subarray(o + 46, o + 46 + len);
+    if (!(v.getUint16(o + 8, true) & 0x800) && raw.some((b) => b > 127)) {
+      const old = strFromU8(raw, true), name = decodeText(raw);
+      if (entries[old]) { delete out[old]; out[name] = entries[old]; }
+    }
+    o += 46 + len + v.getUint16(o + 30, true) + v.getUint16(o + 32, true);
+  }
+  return out;
 }
 
 function readLpad(entries: Record<string, Uint8Array>): Imported {

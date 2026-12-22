@@ -25,7 +25,8 @@ export const newPad = (p: Partial<Pad> = {}): Pad => ({
 
 export interface SongEvent { t: number; type: 'on' | 'off' | 'page'; page: number; r: number; c: number }
 export interface BackingNote { t: number; dur: number; inst: Instrument | 'drum'; note: number; vel: number }
-export interface LedStep { t: number; cell: number; color: string | null }
+/** Krok z `page` zmienia stronę zamiast światła. */
+export interface LedStep { t: number; cell: number; color: string | null; page?: number }
 export interface LedAnim { loop: number; length: number; steps: LedStep[] }
 export interface LoopEvent { b: number; on: boolean; key?: PadKey; note?: number; inst?: Instrument }
 export interface Loop { id: string; name: string; beats: number; events: LoopEvent[]; mute: boolean }

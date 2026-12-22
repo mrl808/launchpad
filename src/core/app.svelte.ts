@@ -77,7 +77,10 @@ class App {
 
   readonly frame = new Int32Array(81);
   readonly playingKeys = new Map<string, number>();
-  private leds = new LedPlayer();
+  private leds = new LedPlayer((p) => this.ledPage(p));
+  /** pady, których ostatnie naciśnięcie uruchomiło dźwięk bez końca */
+  private endless = new Set<string>();
+  private ledPaged = false;
   private device: Device | null = null;
   private out: MIDIOutput | null = null;
   private input: MIDIInput | null = null;
@@ -375,6 +378,11 @@ class App {
   pressPad(key: string, source: Source = 'user', at?: number): void {
     const pad = this.project.pads[key];
     const [pg, r, c] = parseKey(key);
+    const voice = 'pad:' + key;
+    const stopping = !!pad?.sounds.length && pad.mode === 'loop' && this.playingKeys.has(voice);
+    // przed zaliczeniem kroku nauki, bo ono może ustawić kolejkę od nowa
+    const n = this.cycle.get(key) ?? 0;
+    if (!stopping) this.cycle.set(key, n + 1);
     if (source === 'user') {
       if (this.selected !== key) this.selected = key;
       this.practiceHit(key, pg, r, c);
@@ -383,25 +391,23 @@ class App {
     }
     if (!pad?.sounds.length) {
       if (source === 'user') this.leds.effect(padCell(r, c), 0x404040, this.engine.now(), 'ripple');
-      this.playLeds(key, 0, at);
+      this.playLeds(key, n, at);
       return;
     }
-    const voice = 'pad:' + key;
     if (at === undefined && pad.quant > 0) {
       this.ensureTransport();
       at = this.timeOf(Math.ceil(this.beatAt(this.engine.now() + 0.005) / pad.quant) * pad.quant);
     }
-    if (pad.mode === 'loop' && this.playingKeys.has(voice)) { this.engine.post({ t: 'off', key: voice, at }); return; }
-    const n = this.cycle.get(key) ?? 0;
-    this.cycle.set(key, n + 1);
+    if (stopping) { this.engine.post({ t: 'off', key: voice, at }); return; }
     const s = pad.sounds[n % pad.sounds.length];
     const loop = pad.mode === 'loop' ? 0 : s.kind === 'sample' ? s.loop ?? 1 : 1;
+    if (loop === 0 && pad.mode === 'oneshot') this.endless.add(key); else this.endless.delete(key);
     this.trigger(voice, s, pad, loop, at);
     this.playingKeys.set(voice, at ?? this.engine.now());
     // syntezator w trybie jednorazowym musi się sam skończyć
     if (s.kind === 'synth' && pad.mode === 'oneshot') this.engine.post({ t: 'off', key: voice, at: (at ?? this.engine.now()) + 0.35 });
     this.playLeds(key, n, at);
-    if (s.kind === 'sample' && s.wormhole !== undefined && source === 'user') {
+    if (s.kind === 'sample' && s.wormhole !== undefined && source === 'user' && !this.practicing) {
       const w = s.wormhole;
       clearTimeout(this.wormTimer);
       this.wormTimer = setTimeout(() => this.setPage(w), 100);
@@ -422,8 +428,8 @@ class App {
     if (source === 'user') { const [, r, c] = parseKey(key); this.capture({ key, on: false }); this.extOut?.send([0x80, 16 * r + c, 0]); }
     this.later(at, () => this.leds.release(key, this.engine.now()));
     if (!pad) return;
-    const held = pad.sounds.some((s) => s.kind === 'sample' && s.loop === 0);
-    if (pad.mode !== 'hold' && !(held && pad.mode === 'oneshot')) return;
+    const held = this.endless.delete(key);
+    if (pad.mode !== 'hold' && !held) return;
     // Pad z wyrównaniem startuje później niż naciśnięcie, więc musi zagrać choć chwilę.
     const start = this.playingKeys.get('pad:' + key) ?? 0;
     const now = this.engine.now();
@@ -449,7 +455,11 @@ class App {
     clearTimeout(this.wormTimer);
     if (this.fx.stutter) this.setFx({ stutter: 0 });
   }
-  setPage(p: number): void { if (p >= 0 && p < this.project.pages) { this.page = p; if (this.take) this.takeEvents.push({ t: this.engine.now() - this.takeStart, type: 'page', page: p, r: 0, c: 0 }); } }
+  /** Wybranie strony, także tej samej, ustawia jej pady na pierwszy dźwięk i światło. */
+  private rewind(page: number): void { for (const k of this.cycle.keys()) if (k.startsWith(page + '-')) this.cycle.delete(k); }
+  /** Zmiana strony zapisana w animacji świateł. W nauce stronę wyznacza bieżący krok. */
+  private ledPage(p: number): void { if (this.practicing) return; this.setPage(p); this.ledPaged = this.playing; }
+  setPage(p: number): void { if (p >= 0 && p < this.project.pages) { clearTimeout(this.wormTimer); this.rewind(p); this.page = p; if (this.take) this.takeEvents.push({ t: this.engine.now() - this.takeStart, type: 'page', page: p, r: 0, c: 0 }); } }
 
   // ── utwór ────────────────────────────────────────────────
   get practicing(): boolean { return this.playing && this.mode === 'practice'; }
@@ -486,7 +496,7 @@ class App {
     if (this.backI < 0) this.backI = this.project.backing.length;
     this.stepI = this.steps.findIndex((e) => e.t >= s - 1e-6);
     if (this.stepI < 0) this.stepI = this.steps.length;
-    this.stepHit.clear(); this.early.clear(); this.cycle.clear();
+    this.stepHit.clear(); this.early.clear(); this.cycle.clear(); this.ledPaged = false;
     const pg = this.project.song.slice(0, this.songI + 1).findLast((e) => e.type === 'page');
     this.page = this.mode === 'practice' ? this.steps[this.stepI]?.page ?? 0 : pg?.page ?? 0;
   }
@@ -513,8 +523,11 @@ class App {
     if (this.mode === 'listen') {
       for (; this.songI < p.song.length && p.song[this.songI].t <= horizon; this.songI++) {
         const e = p.song[this.songI], key = padKey(e.page, e.r, e.c), t = at(e.t);
-        if (e.type === 'page') this.later(t, () => { this.page = e.page; });
-        else if (e.type === 'on') this.pressPad(key, 'song', t);
+        if (e.type === 'page') { this.rewind(e.page); this.later(t, () => { this.page = e.page; this.ledPaged = false; }); }
+        else if (e.type === 'on') {
+          this.later(t, () => { if (this.ledPaged) { this.page = e.page; this.ledPaged = false; } });
+          this.pressPad(key, 'song', t);
+        }
         else this.releasePad(key, 'song', t);
       }
     }
@@ -522,7 +535,7 @@ class App {
     if (done) this.songDone();
   }
   private songDone(): void {
-    this.playing = false; this.finished = true; this.position = this.length;
+    this.playing = false; this.finished = true; this.position = this.length; this.leds.clear();
     if (this.score) this.say(`Koniec! Trafienia: ${accuracy(this.score)}%, najdłuższa seria: ${this.score.best}`);
     if (this.inSetlist >= 0) {
       if (this.inSetlist + 1 < this.settings.setlist.length) void this.playSetlist(this.inSetlist + 1);
@@ -551,7 +564,7 @@ class App {
     const now = this.engine.now();
     if (this.songPos < step.t && step.t - this.songPos < 0.12) this.songT0 = now - step.t / this.speed;
     const next = this.steps[this.stepI];
-    if (next) { if (next.page !== this.page) this.page = next.page; if (this.stepHit.size === next.keys.length) this.advance(); }
+    if (next) { if (next.reset) this.cycle.clear(); if (next.page !== this.page) this.page = next.page; if (this.stepHit.size === next.keys.length) this.advance(); }
   }
 
   // ── kolejka ──────────────────────────────────────────────
@@ -784,6 +797,7 @@ class App {
       const due = this.pendingLit.filter((x) => x.t <= now);
       if (due.length) { this.pendingLit = this.pendingLit.filter((x) => x.t > now); due.sort((a, b) => a.t - b.t).forEach((x) => x.fn()); }
     }
+    this.leds.advance(now);
     if (this.playing) this.tickSong(now);
     if (this.running) this.tickTransport(now);
   }

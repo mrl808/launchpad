@@ -1,16 +1,20 @@
 import type { SongEvent } from './types';
 import { padKey } from './types';
 
-export interface PracticeStep { t: number; page: number; keys: string[] }
+/** `reset`: przed krokiem utwór wybrał stronę, więc jej pady zaczynają od pierwszego dźwięku. */
+export interface PracticeStep { t: number; page: number; keys: string[]; reset?: boolean }
 /** Łączy nuty zaczynające się niemal równocześnie w jeden krok do zagrania. */
 export function practiceSteps(song: SongEvent[], window = 0.045): PracticeStep[] {
   const out: PracticeStep[] = [];
+  let reset = false;
   for (const e of song) {
+    if (e.type === 'page') reset = out.length > 0;
     if (e.type !== 'on') continue;
     const last = out.at(-1);
     const key = padKey(e.page, e.r, e.c);
     if (last && e.t - last.t <= window && last.page === e.page) { if (!last.keys.includes(key)) last.keys.push(key); }
-    else out.push({ t: e.t, page: e.page, keys: [key] });
+    else out.push({ t: e.t, page: e.page, keys: [key], ...(reset && { reset }) });
+    reset = false;
   }
   return out;
 }

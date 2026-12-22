@@ -1,6 +1,6 @@
 # Status projektu (22.12.2026)
 
-Całość jest na `master` (scalona z gałęzi `claude/ecstatic-gates-vg0nyz`).
+Całość jest na `master`, poza poprawkami zgodności UniPack: te czekają na gałęzi `claude/nice-goodall-dnajn1`.
 Opis funkcji i budowy kodu: `README.md`.
 
 ## Ustalenia z użytkownikiem
@@ -20,17 +20,28 @@ Opis funkcji i budowy kodu: `README.md`.
 
 ## Do zrobienia
 
-1. **Wydanie 1.0.0.** Tag `v1.0.0`, pliki `Setup` i `Portable` z artefaktu powyżej. Poprzednia sesja dostała 403:
+1. **Wydanie 1.0.0.** Tag `v1.0.0`, pliki `Setup` i `Portable` z najnowszego udanego przebiegu Actions
+   (artefakt z `208f8d2` nie ma poprawek UniPack z gałęzi `claude/nice-goodall-dnajn1`). Poprzednia sesja dostała 403:
    „Creating, editing, or deleting releases is not permitted for this session type”, a pobranie artefaktu blokowała sieć
-   (`productionresultssa7.blob.core.windows.net`). Jeśli nowa sesja ma to samo, wydanie publikuje użytkownik ręcznie:
+   (`productionresultssa7.blob.core.windows.net`, w kolejnej sesji tak samo). Jeśli nowa sesja ma to samo, wydanie publikuje użytkownik ręcznie:
    https://github.com/mrl808/launchpad/releases/new?tag=v1.0.0
 2. **Test na prawdziwym sprzęcie**, najlepiej przed wydaniem:
    - czy program uruchamia się na Windowsie i wykrywa Launchpada,
    - czy przyciski i kolory zgadzają się z ekranem, w tym górny rząd i prawy przycisk G,
    - czy miganie działa,
    - czy ASIO gra i przy jakim buforze nie trzeszczy.
-3. **Test prawdziwych paczek UniPack.** Dokumentacja unipad.io była zablokowana, format odtworzono z wyników wyszukiwania i wiedzy ogólnej.
-   Do sprawdzenia: znaczenie `loop`, numeracja `mc`, kolejność `x`/`y`.
+3. **Test prawdziwej paczki UniPack**, najlepiej tej, której użytkownik chce używać. Format jest już sprawdzony z kodem UniPada (niżej),
+   ale żadna prawdziwa paczka nie była jeszcze wczytana.
+
+## Zgodność z UniPadem
+
+Import i odtwarzanie porównano z kodem `kimjisub/unipad-android` i jego zestawem przypadków
+(`app/src/test/resources/unipack-conformance/corpus.json`). Najważniejsze zasady pilnuje `tests/unipack.test.ts`.
+
+- `x` to wiersz, `y` to kolumna. `mc` 1–8 to góra, 9–16 prawa strona. `loop` 0 = bez końca, n = n razy, ujemne = raz.
+- Światło bez `off` świeci dalej i może je zgasić tylko pad, który je zapalił.
+- Dźwięk zmienia stronę po 100 ms. Wybranie strony ustawia jej pady na pierwszy dźwięk.
+- Celowa różnica: przy brakującym lub błędnym rozmiarze w `info` UniPad odrzuca paczkę, a my przyjmujemy 8×8 i gramy.
 
 ## Znane ograniczenia
 
