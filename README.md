@@ -111,11 +111,11 @@ po zgodzie, tak samo AppImage. Wersja przenośna, `.deb`, `.pacman` i Mac otwier
 - `src/core`: projekty, import, utwory, pętle, sekwencer
 - `src/ui`: interfejs (Svelte)
 - `src/core/dict.ts`: tłumaczenia; kluczem jest tekst angielski z `t('…')`. Język wybiera się w ustawieniach, domyślny to angielski
-
 - `src/core/analyze.ts`, `autosong.ts`: tempo i cięcie nagrań; `render.ts`: eksport dźwięku bez grania na żywo
+- `src/core/background.ts`, `worker.ts`: osobny wątek dla analizy nagrań i eksportu, żeby okno się nie zacinało. Kod wątku nie może importować plików `.svelte.ts`
 - `build/icon.png`: ikona programu, wyrenderowana z `public/icon.svg`
 - `index.html`: ekran startowy, zdejmuje go `src/main.ts`
-- `tests/smoke.mjs`: próba gotowego programu na każdym systemie (okno, Web MIDI, dźwięk)
+- `tests/smoke.mjs`: próba gotowego programu na każdym systemie (okno, import i eksport w osobnym wątku, Web MIDI, dźwięk)
 - `tests/windows-install.ps1`: próba instalacji, uruchomienia i odinstalowania na Windowsie w GitHub Actions
 
 Testy: `npm test`, typy: `npm run check`. Licencja: GPLv3. Logo i nazwa [Binary Drift Interactive](https://binarydrift.org/) (`public/binarydrift.webp`) należą do studia i nie są objęte tą licencją.

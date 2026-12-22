@@ -1,6 +1,6 @@
 # Status projektu (22.12.2026)
 
-Na `master` jest wersja 0.9.1 z pięcioma językami, nowym interfejsem i nowymi funkcjami (niżej: „Studio”).
+Na `master` jest wydana wersja 0.9.1 (Windows, Linux, Mac). Na gałęzi `claude/nice-goodall-dnajn1`: osobny wątek dla eksportu i analizy nagrań.
 Opis funkcji i budowy kodu: `README.md`.
 
 ## Ustalenia z użytkownikiem
@@ -25,17 +25,19 @@ Opis funkcji i budowy kodu: `README.md`.
 - Pytanie o aktualizację przy starcie, wybór karty (Windows/WASAPI/ASIO), test dźwięku i Launchpada, ponowne łączenie,
   skórki i rozmiar padów, pełny ekran z wielodotykiem, klawiatura na całej siatce (`src/core/keyboard.svelte.ts`).
 - GitHub Actions instaluje, uruchamia i odinstalowuje program na Windowsie (`tests/windows-install.ps1`), bez Launchpada i ASIO.
-- Wydanie testowe 0.9.0 (tylko Windows): https://github.com/mrl808/launchpad/releases/tag/v0.9.0
+- Wydania testowe: 0.9.0 (tylko Windows) i 0.9.1 (Windows, Linux, Mac): https://github.com/mrl808/launchpad/releases
 - Linux (AppImage, `.deb`, `.pacman`) i Mac (arm64, x64): GitHub Actions buduje je i uruchamia (`tests/smoke.mjs`), Arch w kontenerze.
   Na Linuksie nie używamy `audify`: jego `rt_callback` zwalnia pamięć z błędnym rozmiarem i Electron kończy za to proces.
   Program jest w `/opt/launchpad-studio`, bo izolacja Chromium nie działa ze spacją w ścieżce. Wersja arm64 powstaje na Macu z Intelem;
-  zadanie `mac-arm` uruchamia ją na Apple Silicon, o ile GitHub ma wolną maszynę.
+  zadanie `mac-arm` uruchamia ją na Apple Silicon, o ile GitHub ma wolną maszynę. Dla 0.9.1 próba się udała.
+- Eksport i analiza nagrań w osobnym wątku (`src/core/background.ts`, `worker.ts`). Eksport MP3 sześciominutowego utworu blokował okno
+  łącznie przez 19,6 s, teraz przez 0,15 s (kopiowanie nagrania do wątku); pliki są identyczne co do bajtu. Dopasowanie sampli do tempa
+  (`stretch.ts`) i dekodowanie zostały po staremu.
 
 ## Do zrobienia
 
-1. **Wydanie 0.9.1** (Windows, Linux, Mac) użytkownik zlecił 22.12.2026; sprawdź, czy jest w Releases. Kolejne tylko na jego prośbę:
+1. **Następne wydanie** (wątek obliczeń) tylko na prośbę użytkownika:
    `npm version patch --no-git-tag-version`, scalenie do `master`, workflow `build.yml` z `publish=true` (uruchomienie z sesji działa).
-   Wersja na Apple Silicon nie była jeszcze uruchomiona: GitHub nie przydzielał maszyn do zadania `mac-arm`.
    Wersja 1.0.0 dopiero po udanych testach z punktów 2 i 3.
 2. **Test na prawdziwym sprzęcie**, najlepiej przed wydaniem:
    - czy program uruchamia się na Windowsie i wykrywa Launchpada,
@@ -44,7 +46,7 @@ Opis funkcji i budowy kodu: `README.md`.
    - co pokazuje *Ustawienia → Sprawdź Launchpada* (najszybszy test diod i przycisków),
    - czy ASIO gra i przy jakim buforze nie trzeszczy,
    - czy działa nagrywanie z wejścia ASIO, klawiatura MIDI i malowanie świateł z Launchpada,
-   - czy program znajduje i instaluje aktualizację (dopiero przy drugim wydaniu).
+   - czy program znajduje i instaluje aktualizację (można już sprawdzić: 0.9.0 → 0.9.1).
 3. **Test prawdziwej paczki UniPack**, najlepiej tej, której użytkownik chce używać. Format jest już sprawdzony z kodem UniPada (niżej),
    ale żadna prawdziwa paczka nie była jeszcze wczytana.
 

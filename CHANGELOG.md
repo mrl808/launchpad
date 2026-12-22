@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Saving to MP3, WAV and UniPack and analysing recordings no longer slow down the window
+- Cancel stops an export at once
+- The Apple Silicon version has now been started and tested on a Mac
+
 ## 0.9.1 (2026-12-22)
 
 - Linux: AppImage, Ubuntu/Debian and Arch packages

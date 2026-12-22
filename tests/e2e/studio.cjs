@@ -66,9 +66,13 @@ function song() {
   await side.getByRole('button', { name: 'Pad', exact: true }).click(); await wait(100); await tap(1); await wait(200); await shot('pad');
   await pg.getByLabel('Dopasuj do tempa projektu').check(); await wait(700); assert(await pg.getByLabel('Tempo sampla').inputValue());
 
-  // eksport
+  // eksport liczy się w osobnym wątku: okno ani na chwilę nie staje, a przerwanie działa od razu i pozwala zacząć od nowa
+  await pg.evaluate(() => { let last = performance.now(); window.__stuck = 0; setInterval(() => { const n = performance.now(); if (n - last > 30) window.__stuck += n - last; last = n; }, 5); });
+  { let got = false; const seen = () => (got = true); pg.on('download', seen); await btn('Zapisz do pliku').click(); await pg.locator('dialog[open]').getByRole('button', { name: 'MP3' }).click(); await pg.getByText(/^Zapisuję/).waitFor(); await pg.locator('dialog[open]').getByRole('button', { name: 'Anuluj' }).click(); await wait(150);
+    assert(!(await pg.getByText(/^Zapisuję/).count()), 'eksport trwa mimo anulowania'); await wait(1500); assert(!got, 'plik mimo anulowania'); assert(!/nie udał/i.test(await pg.locator('.toasts').innerText())); pg.off('download', seen); await pg.keyboard.press('Escape'); await wait(100); }
+  await pg.evaluate(() => (window.__stuck = 0));
   const save = async (name, file) => { await btn('Zapisz do pliku').click(); await wait(150); if (name === 'MP3') await shot('export'); const d = pg.waitForEvent('download', { timeout: 60000 }), t = Date.now(); await pg.locator('dialog[open]').getByRole('button', { name }).click(); const x = await d; console.log(x.suggestedFilename(), Date.now() - t, 'ms'); assert(x.suggestedFilename().endsWith(file)); await wait(300); assert(!(await pg.locator('dialog[open]').count())); return fs.readFileSync(await x.path()); };
-  assert((await save('MP3', '.mp3')).length > 100000);
+  assert((await save('MP3', '.mp3')).length > 100000); const stuck = await pg.evaluate(() => window.__stuck); console.log('zacięcia przy eksporcie', Math.round(stuck), 'ms'); assert(stuck < 450, 'eksport zacina okno');
   const w = await save('WAV', '.wav'); let mx = 0; for (let i = 44; i < w.length; i += 2) mx = Math.max(mx, Math.abs(w.readInt16LE(i))); assert(mx > 5000);
   const u = unzipSync(await save('UniPack', '.zip')); console.log('unipack', Object.keys(u).length, strFromU8(u.info).split('\r\n').join(' ')); assert(u.keySound && u.autoPlay && Object.keys(u).some((k) => k.startsWith('keyLED/1 1 1'))); fs.writeFileSync(OUT + '/export.zip', Buffer.from(require('fflate').zipSync(u)));
   await pg.locator('input[type=file][accept*=".mp3"]').setInputFiles(OUT + '/export.zip'); await wait(1200); assert.match(await pg.locator('.toasts').innerText(), /Dodano/);

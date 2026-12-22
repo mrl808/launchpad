@@ -3,9 +3,10 @@ import { DEFAULT_FX } from '../engine/dsp';
 import { KIT, renderDrum } from '../engine/drums';
 import { INSTRUMENTS, type EngineIn, type Fx } from '../engine/protocol';
 import { FLASH, identify, rankPort, type Device } from '../midi/launchpad';
-import { envelope, findTempo } from './analyze';
+import { Background, analyze } from './background';
 import { autoSong } from './autosong';
-import { exportLpad, importSong, wav } from './files';
+import { exportLpad, importSong } from './files';
+import { wav } from './wav';
 import { drawShow, newGame, type Game, type GameId, type Show } from './games';
 import { message, t, tn } from './i18n.svelte';
 import { LedPlayer, rgb, scale } from './leds';
@@ -13,7 +14,7 @@ import { LightEditor } from './lighteditor.svelte';
 import { arrange, noteName } from './midi';
 import { backingTrigger, loopsOf, orderSteps, padTrigger, songMessages, stepTriggers } from './play';
 import { accuracy, grade, loopWindow, newScore, practiceSteps, timing, type PracticeStep, type Score } from './practice';
-import { mp3, renderAudio, type Buf } from './render';
+import type { Buf } from './render';
 import { builtins } from './songs';
 import { store, type Settings } from './storage';
 import { stretch } from './stretch';
@@ -104,6 +105,7 @@ class App {
   private lastTouch = performance.now();
   exporting = $state<{ kind: ExportKind; done: number } | null>(null);
   private cancelled = false;
+  private job: Background | null = null;
 
   readonly frame = new Int32Array(81);
   readonly playingKeys = new Map<string, number>();
@@ -376,15 +378,13 @@ class App {
     const b = await this.decode(bytes);
     if (b.l.length < b.rate * 4) throw new Error('The recording is too short to turn into a song');
     if (b.l.length > b.rate * 900) throw new Error('The recording is longer than 15 minutes');
-    // klatka przerwy, żeby komunikat zdążył się pokazać przed liczeniem
-    await new Promise((ok) => setTimeout(ok, 30));
-    const e = envelope(b.l, b.r, b.rate), id = `s/${uid()}`;
+    const { env, tempo } = await analyze(b), id = `s/${uid()}`;
     const project = newProject({ title: name.replace(/\.\w+$/, ''), samples: { [id]: name } });
-    autoSong(project, e, b.l.length / b.rate, { id, level: this.settings.level, ...findTempo(e) });
+    autoSong(project, env, b.l.length / b.rate, { id, level: this.settings.level, ...tempo });
     return { project, files: new Map([[id, bytes]]), warnings: [t('Detected tempo: {0} BPM', project.auto!.bpm)] };
   }
   /** Zmiana trudności albo tempa układa partię od nowa. */
-  rearrange(o: { level?: Level; bpm?: number; offset?: number }): void {
+  async rearrange(o: { level?: Level; bpm?: number; offset?: number }): Promise<void> {
     if (o.level) { this.settings.level = o.level; this.saveSettings(); }
     const { auto, midi } = this.project;
     this.stopSong(); this.score = null; this.section = null; this.repeat = false;
@@ -392,8 +392,12 @@ class App {
     else if (auto) {
       const b = this.engine.get(auto.id);
       if (!b) return this.say(t('The recording is still loading'), true);
-      const e = envelope(b.l, b.r, b.rate);
-      this.edit((p) => autoSong(p, e, b.l.length / b.rate, { ...$state.snapshot(auto), ...o }));
+      const mine = this.project.id;
+      try {
+        const { env } = await analyze(b), now = this.project.auto;
+        if (this.project.id !== mine || now?.id !== auto.id) return; // w tym czasie otwarto inny utwór
+        this.edit((p) => autoSong(p, env, b.l.length / b.rate, { ...$state.snapshot(now), ...o }));
+      } catch (e) { return this.say(message(e), true); }
     }
     this.page = 0; this.selected = null;
   }
@@ -409,19 +413,20 @@ class App {
     await this.refresh();
     if (id === this.project.id) await this.open(this.library[0].id);
   }
-  cancelExport(): void { this.cancelled = true; }
+  cancelExport(): void { this.cancelled = true; this.job?.stop(); }
   async exportAs(kind: ExportKind): Promise<void> {
     if (this.exporting) return;
     const p = structuredClone($state.snapshot(this.project)) as Project, title = tn(p.title);
     const progress = (done: number) => { if (this.cancelled) throw new Error('Cancelled'); this.exporting = { kind, done }; };
     this.cancelled = false; progress(0);
+    const job = (this.job = new Background());
     try {
       if (kind === 'lpad') {
         const m = new Map<string, Uint8Array>();
         for (const id of Object.keys(p.samples)) { const b = await store.sample(id); if (b) m.set(id, b); }
         this.download(new Blob([(await exportLpad(p, m)) as Uint8Array<ArrayBuffer>]), `${title}.lpad`);
       } else if (kind === 'unipack') {
-        const render = async (msgs: EngineIn[], tail: number, dry: boolean) => { const a = await renderAudio(p, msgs, this.bufsFor(msgs), { tail, dry, stop: () => this.cancelled }); return wav(a.l, a.r, a.rate); };
+        const render = async (msgs: EngineIn[], tail: number, dry: boolean) => (await job.render(p, msgs, this.bufsFor(msgs), { as: 'wav', tail, dry }))[0];
         const { zip, warnings } = await exportUnipack(p, title, {
           original: async (s) => {
             const ext = s.kind === 'sample' && !s.bpm && /\.(wav|mp3|ogg)$/i.exec(p.samples[s.id] ?? '')?.[1];
@@ -440,13 +445,11 @@ class App {
       } else {
         const msgs = songMessages(p, this.soundId, { pads: true, backing: true });
         if (!msgs.length) throw new Error('This project has no song to export');
-        const part = kind === 'mp3' ? 0.6 : 1;
-        const a = await renderAudio(p, msgs, this.bufsFor(msgs), { progress: (x) => progress(x * part), stop: () => this.cancelled });
-        const data = kind === 'wav' ? [wav(a.l, a.r, a.rate)] : await mp3(a, (x) => progress(part + x * (1 - part)));
+        const data = await job.render(p, msgs, this.bufsFor(msgs), { as: kind }, progress);
         this.download(new Blob(data, { type: kind === 'wav' ? 'audio/wav' : 'audio/mpeg' }), `${title}.${kind}`);
       }
       this.say(t('File saved'));
-    } catch (e) { if (!this.cancelled) this.say(t('Export failed: {0}', message(e)), true); } finally { this.exporting = null; }
+    } catch (e) { if (!this.cancelled) this.say(t('Export failed: {0}', message(e)), true); } finally { job.stop(); this.job = null; this.exporting = null; }
   }
   private bufsFor(msgs: EngineIn[]): Map<string, Buf> {
     const out = new Map<string, Buf>();

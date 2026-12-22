@@ -3,10 +3,11 @@ import type { EngineIn, EngineOut } from '../engine/protocol';
 import type { Project } from './types';
 
 export interface Buf { l: Float32Array; r: Float32Array | null; rate: number }
-const pause = () => new Promise<void>((ok) => setTimeout(ok));
+type Progress = (x: number) => void;
 
-/** Liczy dźwięk tym samym silnikiem, ale tak szybko, jak pozwala komputer. Kończy się, gdy ucichnie pogłos. */
-export async function renderAudio(p: Project, msgs: EngineIn[], bufs: Map<string, Buf>, o: { rate?: number; tail?: number; dry?: boolean; progress?: (x: number) => void; stop?: () => boolean } = {}): Promise<{ l: Float32Array[]; r: Float32Array[]; rate: number }> {
+/** Liczy dźwięk tym samym silnikiem, ale tak szybko, jak pozwala komputer. Kończy się, gdy ucichnie pogłos.
+ *  Zajmuje cały wątek, więc program woła to przez `background.ts`. */
+export function renderAudio(p: Project, msgs: EngineIn[], bufs: Map<string, Buf>, o: { rate?: number; tail?: number; dry?: boolean; progress?: Progress } = {}): { l: Float32Array[]; r: Float32Array[]; rate: number } {
   const rate = o.rate ?? 44100, block = 512;
   let voices = 0;
   const e = new Engine(rate, (m: EngineOut) => { if (m.t === 'time') voices = m.voices; });
@@ -28,7 +29,7 @@ export async function renderAudio(p: Project, msgs: EngineIn[], bufs: Map<string
     for (let k = 0; k < block; k++) peak = Math.max(peak, Math.abs(a[k]), Math.abs(b[k]));
     quiet = peak < 0.0005 ? quiet + block / rate : 0;
     if (t > end && ((quiet > 0.3 && !voices) || (t > end + tail && !voices) || t > end + 120)) break;
-    if (performance.now() - since > 40) { o.progress?.(end ? Math.min(1, t / end) : 1); await pause(); since = performance.now(); if (o.stop?.()) throw new Error('Cancelled'); }
+    if (performance.now() - since > 40) { o.progress?.(end ? Math.min(1, t / end) : 1); since = performance.now(); }
   }
   // końcowa cisza zostaje najwyżej na chwilę
   const extra = Math.max(0, Math.floor((quiet - 0.05) * rate / block));
@@ -36,7 +37,7 @@ export async function renderAudio(p: Project, msgs: EngineIn[], bufs: Map<string
   return { l, r, rate };
 }
 
-export async function mp3(a: { l: Float32Array[]; r: Float32Array[]; rate: number }, progress?: (x: number) => void): Promise<Uint8Array<ArrayBuffer>[]> {
+export async function mp3(a: { l: Float32Array[]; r: Float32Array[]; rate: number }, progress?: Progress): Promise<Uint8Array<ArrayBuffer>[]> {
   // koder jest duży, więc ładuje się dopiero przy pierwszym użyciu
   const { Mp3Encoder } = await import('@breezystack/lamejs');
   const enc = new Mp3Encoder(2, a.rate, 192), out: Uint8Array<ArrayBuffer>[] = [];
@@ -48,7 +49,7 @@ export async function mp3(a: { l: Float32Array[]; r: Float32Array[]; rate: numbe
     L[n] = q(a.l[k][i]); R[n] = q(a.r[k][i]);
     if (++n < size) continue;
     keep(enc.encodeBuffer(L, R)); done += n; n = 0;
-    if (performance.now() - since > 40) { progress?.(done / total); await pause(); since = performance.now(); }
+    if (performance.now() - since > 40) { progress?.(done / total); since = performance.now(); }
   }
   if (n) keep(enc.encodeBuffer(L.subarray(0, n), R.subarray(0, n)));
   keep(enc.flush());

@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { envelope, findBeats, findHits, findTempo } from '../src/core/analyze';
 import { autoSong, cuts } from '../src/core/autosong';
-import { importSong, wav } from '../src/core/files';
+import { importSong } from '../src/core/files';
 import { drawShow, newGame, SHOWS, type Show } from '../src/core/games';
 import { fromLights, newLights, preset, PRESETS, toLights } from '../src/core/lights';
 import { thin } from '../src/core/midi';
 import { orderSteps, songMessages } from '../src/core/play';
 import { grade, newScore, timing } from '../src/core/practice';
 import { mp3, renderAudio } from '../src/core/render';
+import { wav } from '../src/core/wav';
 import { builtins } from '../src/core/songs';
 import { stretch } from '../src/core/stretch';
 import { fromNotes, toNotes } from '../src/core/timeline';
@@ -114,7 +115,7 @@ describe('oś czasu', () => {
 describe('eksport', () => {
   const song = () => { const p = newProject({ title: 'A', bpm: 120 }); p.pads['0-0-0'] = newPad({ sounds: [{ kind: 'synth', inst: 'pluck', note: 60 }] }); p.pads['1-2-3'] = newPad({ sounds: [{ kind: 'synth', inst: 'bell', note: 72 }], mode: 'hold' }); p.song = [{ t: 0, type: 'on', page: 0, r: 0, c: 0 }, { t: 0.2, type: 'off', page: 0, r: 0, c: 0 }, { t: 1, type: 'page', page: 1, r: 0, c: 0 }, { t: 1, type: 'on', page: 1, r: 2, c: 3 }, { t: 1.5, type: 'off', page: 1, r: 2, c: 3 }]; p.leds['0-0-0'] = [fromLights(preset('Ripple', 0, 0, '#00ff00'))]; return p; };
   it('WAV i MP3', async () => {
-    const p = song(), a = await renderAudio(p, songMessages(p, (s) => s.id, { pads: true, backing: true }), new Map());
+    const p = song(), a = renderAudio(p, songMessages(p, (s) => s.id, { pads: true, backing: true }), new Map());
     const n = a.l.reduce((s, x) => s + x.length, 0);
     expect(n / a.rate).toBeGreaterThan(1.5); expect(n / a.rate).toBeLessThan(8);
     expect(a.l.some((b) => b.some((v) => Math.abs(v) > 0.05))).toBe(true);
