@@ -7,7 +7,7 @@ Opis funkcji i budowy kodu: `README.md`.
 
 - Sprzęt: „chyba” Launchpad Mini MK2 (diody czerwono-zielone), do potwierdzenia.
 - System: Windows, dźwięk przez ASIO. Interfejs i rozmowa po polsku.
-- Użytkownik zgodził się na publikację wersji 1.0.0 w Releases (repozytorium jest publiczne).
+- Najpierw wersja testowa 0.9.0 w Releases, 1.0.0 po teście na sprzęcie (repozytorium jest publiczne).
 
 ## Zrobione
 
@@ -20,11 +20,10 @@ Opis funkcji i budowy kodu: `README.md`.
 
 ## Do zrobienia
 
-1. **Wydanie 1.0.0.** Tag `v1.0.0`, pliki `Setup` i `Portable` z najnowszego udanego przebiegu Actions
-   (artefakt z `208f8d2` nie ma poprawek UniPack; mają je przebiegi od `a5f37b8`, np. 51012387570). Poprzednia sesja dostała 403:
-   „Creating, editing, or deleting releases is not permitted for this session type”, a pobranie artefaktu blokowała sieć
-   (`productionresultssa7.blob.core.windows.net`, w kolejnej sesji tak samo). Jeśli nowa sesja ma to samo, wydanie publikuje użytkownik ręcznie:
-   https://github.com/mrl808/launchpad/releases/new?tag=v1.0.0
+1. **Wydanie testowe 0.9.0** (pre-release). Tag `v0.9.0` z `master`, pliki `Setup` i `Portable` z najnowszego udanego przebiegu Actions na `master`.
+   Publikuje użytkownik ręcznie: https://github.com/mrl808/launchpad/releases/new?tag=v0.9.0
+   Sesje w chmurze dostają 403 przy tworzeniu wydań, a sieć blokuje pobranie artefaktu (`productionresultssa7.blob.core.windows.net`).
+   Wersja 1.0.0 dopiero po udanych testach z punktów 2 i 3.
 2. **Test na prawdziwym sprzęcie**, najlepiej przed wydaniem:
    - czy program uruchamia się na Windowsie i wykrywa Launchpada,
    - czy przyciski i kolory zgadzają się z ekranem, w tym górny rząd i prawy przycisk G,
