@@ -44,8 +44,8 @@
       </select></label>
       {#if o.api !== 'web'}<label class="field"><span>{t('Sound card')}</span><select value={o.name} disabled={busy} onchange={(e) => void app.setOutput(o.api, e.currentTarget.value)}>{#each known as d}<option value={d.name}>{d.name}</option>{/each}</select></label>{/if}
       {#if app.audioIssue}
-        <div class="issue" role="alert"><p>{t('This sound card is not playing: {0}. You hear the system output.', app.audioIssue)}</p>
-        {#if o.api === 'asio'}<p>{t('Choose the right card in the driver\'s own program, then try again.')}</p>{/if}
+        <div class="issue" role="alert"><p>{t('The sound now goes through the system output, because the chosen card stopped: {0}.', app.audioIssue)}</p>
+        {#if o.api === 'asio'}<p>{t('The app will try this card again by itself. If that does not help, choose the right card in the driver\'s own program.')}</p>{/if}
         <button disabled={busy} onclick={async () => { busy = true; await app.setOutput(o.api, o.name); busy = false; }}>{t('Try again')}</button></div>
       {/if}
       {#if o.api !== 'web' && o.api !== 'device'}

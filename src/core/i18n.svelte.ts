@@ -28,6 +28,7 @@ export const bars = (n: number): string => (n === 1 ? t('1 bar') : current === '
 /** Błędy powstają po angielsku, a tłumaczymy je dopiero przy pokazaniu. */
 export function message(e: unknown): string {
   const s = e instanceof Error ? e.message : String(e);
+  if (s.includes('disconnected or the sample rate changed')) return t('The card was disconnected or its settings changed');
   const m = /^(Device not found): (.*)$/s.exec(s);
   return m ? `${t(m[1])}: ${m[2]}` : t(s);
 }

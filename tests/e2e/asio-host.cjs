@@ -17,4 +17,4 @@ inCb(chunk(0.9)); say({ host: 'input', on: true }); assert.equal(out.pop().t, 'i
 assert.equal(got.l.length, 256); assert.deepEqual([got.l[0], got.r[0], got.l[200]], [0.25, -0.25, 0.5]); say({ host: 'list' }); say({ host: 'close' });
 // sterownik zamyka strumień po cichu (zmiana w jego panelu): interfejs musi się o tym dowiedzieć, i to raz
 say({ host: 'open', api: 'asio', name: 'Fake ASIO', frames: 128, queue: 2 }); out.length = 0; alive = false;
-setTimeout(() => { assert.deepEqual(out.filter((m) => m.t === 'error').map((m) => m.message), ['The audio driver stopped working']); console.log('HOST OK peak', peak.toFixed(2)); process.exit(0); }, 1300);
+setTimeout(() => { assert.deepEqual(out.filter((m) => m.t === 'fault').map((m) => m.message), ['The audio driver stopped working']); console.log('HOST OK peak', peak.toFixed(2)); process.exit(0); }, 1300);

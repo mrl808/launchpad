@@ -12,10 +12,17 @@ let port: MessagePortMain | null = null;
 let rt: any = null;
 let engine: Engine | null = null;
 let generation = 0;
+let faulted = 0;
 /** nagranie z wejścia: kawałki przeplecione, `on` tylko w trakcie nagrywania */
 const rec = { on: false, channels: 0, rate: 48000, parts: [] as Float32Array[], frames: 0 };
 const REC_MAX = 600; // s
 const send = (m: object) => port?.postMessage(m);
+/** Grający strumień się przerwał. Raz na strumień i osobno od `error`, czyli odmowy wykonania polecenia. */
+function fault(which: number, message: string): void {
+  if (which !== generation || faulted === which) return;
+  faulted = which;
+  send({ t: 'fault', message });
+}
 
 function close(): void {
   generation++;
@@ -49,7 +56,7 @@ function open(api: string, name: string, frames: number, queue: number, input: n
     } : null,
     () => { if (mine === generation) { queued--; pump(); } },
     0x2,
-    (type: number, message: string) => { if (type > 1 && mine === generation) send({ t: 'error', message }); },
+    (type: number, message: string) => { if (type > 1) fault(mine, message); },
   );
   const eng = (engine = new Engine(rate, send));
   const L = new Float32Array(size), R = new Float32Array(size);
@@ -76,7 +83,7 @@ setInterval(() => {
   if (!rt || !engine) return;
   let ok = false;
   try { ok = rt.isStreamOpen() && rt.isStreamRunning(); } catch { /* sterownik zniknął */ }
-  if (!ok) { close(); send({ t: 'error', message: 'The audio driver stopped working' }); }
+  if (!ok) { fault(generation, 'The audio driver stopped working'); close(); }
 }, 500).unref();
 
 function input(on: boolean): void {

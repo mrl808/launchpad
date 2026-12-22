@@ -45,13 +45,13 @@ Opis funkcji i budowy kodu: `README.md`.
    Do zmiany opis repozytorium (*About*), nadal jest z pierwowzoru. Z sesji w chmurze się nie da, lokalnie przez `gh repo edit`:
    opis `Launchpad Studio: play, loop, record and learn songs on a Novation Launchpad. MP3, MIDI and UniPack import, ASIO. Windows, Linux, Mac.`,
    strona `https://github.com/mrl808/launchpad-studio/releases`, tematy launchpad, novation, midi, asio, unipack, sequencer, looper, music, electron, svelte.
-2. **Test na prawdziwym sprzęcie** (Windows, Launchpad Mini, 22.12.2026): program wykrywa urządzenie, diody zmieniają kolory, gra działa,
-   ASIO gra. Znaleziony błąd: zmiana karty w panelu sterownika ASIO przełączała na wyjście systemowe i zapisywała to jako wybór.
-   Poprawka jest w 0.9.3 (`recover` w `app.svelte.ts`), do sprawdzenia na sprzęcie. Zostało:
-   - zmiana karty i bufora w panelu ASIO w trakcie gry: dźwięk ma wrócić sam, a wybór zostać,
+2. **Test na prawdziwym sprzęcie** (Windows, Launchpad Mini, 22.12.2026): diody, gra, ASIO i aktualizacja 0.9.x → 0.9.3 działają.
+   W 0.9.3 kilka zmian karty w panelu sterownika pod rząd (ponad 3 w 20 s) program brał za awarię i przechodził na wyjście systemowe.
+   Na gałęzi: awaria to dopiero 5 przerw krótszych niż 2 s, a potem program sam wraca do karty (`recover`, `comeBack` w `app.svelte.ts`).
+   Zostało do sprawdzenia:
+   - ta poprawka na sprzęcie (`npm run app`),
    - czy przy ASIO nic nie trzeszczy i przy jakim buforze, nagrywanie z wejścia ASIO,
    - klawiatura MIDI i malowanie świateł z Launchpada, miganie,
-   - czy program sam znajduje i instaluje aktualizację.
    Użytkownik przenosi się do VS Code na Windowsie, żeby testować z Claude na miejscu (`npm run app`); pady naciska i słucha sam.
    Lokalnych sampli i nagrań nie dodawać do repozytorium, jest publiczne.
 3. **Test prawdziwej paczki UniPack**, najlepiej tej, której użytkownik chce używać. Format jest już sprawdzony z kodem UniPada (niżej),

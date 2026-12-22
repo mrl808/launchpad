@@ -146,6 +146,11 @@ export class EngineClient {
         this.port = null; this.send = null;
         if (this.pending) { this.pending.reject(new Error('The driver closed the audio process')); this.pending = null; }
         else this.onNativeError('The audio driver stopped working');
+      } else if (m.t === 'fault') {
+        // przy otwieraniu i zamykaniu to wiadomość o strumieniu, którego i tak już nie będzie
+        if (this.pending && !this.pending.want.startsWith('input')) return;
+        if (this.pending) { this.pending.reject(new Error(m.message)); this.pending = null; }
+        this.onNativeError(m.message);
       } else if (m.t === 'error') {
         if (this.pending) { this.pending.reject(new Error(m.message)); this.pending = null; } else this.onNativeError(m.message);
       } else if (this.pending && m.t === this.pending.want) { this.pending.resolve(m); this.pending = null; }

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- ASIO: changing the card many times in a row in the driver's program is no longer taken for a failure
+- When the card does stop, the app goes back to it by itself as soon as nothing is playing, and the message says plainly what you hear
+- The project is now called launchpad-studio on GitHub
+
 ## 0.9.3 (2026-12-22)
 
 - ASIO: changing the card or buffer in the driver's own program no longer switches you to the system output

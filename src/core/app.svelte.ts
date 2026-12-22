@@ -205,6 +205,7 @@ class App {
   }
   /** Wybór karty zostaje w ustawieniach także wtedy, gdy teraz nie działa: przy następnym starcie próbujemy znowu. */
   setOutput(api: SoundApi, name: string): Promise<void> {
+    clearTimeout(this.backTimer);
     this.settings.output = { ...this.settings.output, api, name };
     this.saveSettings();
     return this.inTurn(async () => {
@@ -222,27 +223,54 @@ class App {
     const o = this.settings.output;
     const i = await this.engine.open({ api, name, frames: o.frames, queue: o.queue, input: o.input, channels: o.inputs });
     this.audio = { rate: i.rate, ms: i.latencyMs };
+    this.openedAt = performance.now();
   }
   private async useSystem(why: string): Promise<void> {
     this.audioIssue = why;
     try { await this.openOutput('web', ''); } catch (e) { this.say(message(e), true); }
+    this.comeBack();
   }
-  private faults: number[] = [];
+  private backTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Karta mogła już dojść do siebie: próbujemy jej kilka razy po cichu, ale tylko gdy nic nie gra, bo zmiana wyjścia ucina dźwięk. */
+  private comeBack(left = 4, wait = 5000): void {
+    clearTimeout(this.backTimer);
+    if (left) this.backTimer = setTimeout(() => void this.tryBack(left, wait), wait);
+  }
+  private async tryBack(left: number, wait: number): Promise<void> {
+    if (!this.audioIssue) return;
+    if (this.playing || this.running || this.take || this.playingKeys.size || performance.now() - this.lastTouch < 3000) return this.comeBack(left, wait);
+    const { api, name } = this.settings.output;
+    await this.inTurn(async () => {
+      if (!this.audioIssue || this.settings.output.api !== api || this.settings.output.name !== name) return;
+      try {
+        await this.openOutput(api, name);
+        this.audioIssue = '';
+        this.say(t('The sound card restarted and is connected again.'));
+      } catch {
+        try { await this.openOutput('web', ''); } catch (e) { this.say(message(e), true); }
+        this.comeBack(left - 1, wait * 2);
+      }
+    });
+  }
+  private openedAt = 0;
+  private faults = 0;
   private recovering = false;
-  /** Zmiana karty albo bufora w panelu sterownika zamyka strumień. Otwieramy go znowu; dopiero ciągłe błędy oddają dźwięk systemowi. */
+  /**
+   * Zmiana karty albo bufora w panelu sterownika zamyka strumień, więc otwieramy go znowu, choćby i dziesiąty raz.
+   * Awaria to dopiero karta, która po każdym otwarciu zaraz milknie; kolejne próby są coraz rzadsze.
+   */
   private async recover(why: string): Promise<void> {
     if (this.recovering || this.audioIssue) return;
     this.recovering = true;
-    const now = performance.now();
-    this.faults = [...this.faults.filter((x) => now - x < 20000), now];
+    this.faults = performance.now() - this.openedAt < 2000 ? this.faults + 1 : 0;
     try {
-      if (this.faults.length > 3) {
-        this.faults = [];
+      if (this.faults > 4) {
+        this.faults = 0;
         this.say(t('Audio: {0}. Switching back to the system output.', message(why)), true);
         await this.inTurn(() => this.useSystem(message(why)));
         return;
       }
-      await new Promise((ok) => setTimeout(ok, 400));
+      await new Promise((ok) => setTimeout(ok, Math.min(3000, 400 * 2 ** this.faults)));
       const { api, name } = this.settings.output;
       if (api === 'web') return;
       await this.setOutput(api, name);

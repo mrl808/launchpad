@@ -21,7 +21,7 @@ const OUT = process.argv[2];
         if (data.host === 'open') setTimeout(() => c.port1.postMessage(window.__broken ? { t: 'error', message: 'zła karta' } : { t: 'opened', rate: 48000, frames: data.frames, latency: 256 }), 30);
         if (data.host === 'close') c.port1.postMessage({ t: 'closed' });
       };
-      window.__fault = () => c.port1.postMessage({ t: 'error', message: 'reset' }); window.__connects = (window.__connects ?? 0) + 1;
+      window.__fault = () => c.port1.postMessage({ t: 'fault', message: 'RtApiAsio: the streaming device was disconnected or the sample rate changed, closing stream!' }); window.__connects = (window.__connects ?? 0) + 1;
       window.postMessage('engine-port', '*', [c.port2]);
     } };
   });
@@ -58,8 +58,15 @@ const OUT = process.argv[2];
   await pg.evaluate(() => { window.__broken = false; }); await btn('Spróbuj ponownie').click(); await until(() => dlg.locator('.issue').count(), 0); assert.equal(await opened(), 'asio|ASIO4ALL v2');
   // szybkie zmiany nie wchodzą sobie w drogę: wygrywa ostatnia
   for (const n of ['64', '128', '512']) await dlg.getByLabel('Bufor').first().selectOption(n); await pg.waitForTimeout(500); assert.equal(await pg.evaluate(() => window.__host.filter((x) => x.host === 'open').at(-1).frames), 512); assert.equal(await dlg.locator('.issue').count(), 0);
-  // sterownik, który przerywa bez końca, w końcu ustępuje
-  for (let i = 0; i < 6 && !(await dlg.locator('.issue').count()); i++) { await pg.evaluate(() => window.__fault()); await pg.waitForTimeout(700); }
+  // wiele zmian w panelu sterownika jedna po drugiej to nie awaria
+  for (let i = 0; i < 6; i++) { await pg.waitForTimeout(2100); k = await opens(); await pg.evaluate(() => window.__fault()); await until(opens, k + 1, `zmiana ${i + 1}`); }
+  assert.equal(await dlg.locator('.issue').count(), 0, 'częste zmiany uznane za awarię'); assert.equal(await opened(), 'asio|ASIO4ALL v2');
+  // karta, która milknie zaraz po każdym otwarciu, w końcu ustępuje, a gdy się uspokoi, program sam do niej wraca
+  const failing = async () => { for (let i = 0; i < 8 && !(await dlg.locator('.issue').count()); i++) { k = await opens(); await pg.evaluate(() => window.__fault()); for (let w = 0; w < 80 && (await opens()) === k && !(await dlg.locator('.issue').count()); w++) await pg.waitForTimeout(50); await pg.waitForTimeout(150); } };
+  await failing();
+  assert((await dlg.locator('.issue').innerText()).includes('zmieniły się jej ustawienia')); if (OUT) await pg.screenshot({ path: `${OUT}/stopped.png` });
+  await dlg.locator('.issue').waitFor({ state: 'detached', timeout: 9000 }); assert.equal(await opened(), 'asio|ASIO4ALL v2');
+  await failing();
   assert.equal(await dlg.locator('.issue').count(), 1, 'bez końca próbuje'); assert.equal(await sys.inputValue(), 'asio');
   await sys.selectOption('wasapi'); await until(opened, 'wasapi|Realtek Speakers');
   await dlg.getByLabel('Głośność główna').fill('0.3');
