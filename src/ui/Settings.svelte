@@ -92,7 +92,7 @@
     <h3 class="divided">{t('About')}</h3>
     <div class="about"><img src="./icon.svg" alt="" /><div><b>Launchpad Studio</b><span class="muted">{t('Version {0}', __VERSION__)}</span></div></div>
     <div class="about"><img src="./binarydrift.webp" alt="" /><div><b>Binary Drift Interactive</b><a href="https://binarydrift.org/" target="_blank" rel="noopener">binarydrift.org</a></div></div>
-    <p><a href="https://github.com/mrl808/launchpad/releases" target="_blank" rel="noopener">{t('All versions and what changed')}</a></p>
+    <p><a href="https://github.com/mrl808/launchpad-studio/releases" target="_blank" rel="noopener">{t('All versions and what changed')}</a></p>
   </div>
 </dialog>
 <style>

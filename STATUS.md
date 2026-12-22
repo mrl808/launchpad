@@ -25,7 +25,7 @@ Opis funkcji i budowy kodu: `README.md`.
 - Pytanie o aktualizację przy starcie, wybór karty (Windows/WASAPI/ASIO), test dźwięku i Launchpada, ponowne łączenie,
   skórki i rozmiar padów, pełny ekran z wielodotykiem, klawiatura na całej siatce (`src/core/keyboard.svelte.ts`).
 - GitHub Actions instaluje, uruchamia i odinstalowuje program na Windowsie (`tests/windows-install.ps1`), bez Launchpada i ASIO.
-- Wydania testowe: 0.9.0 (tylko Windows) i 0.9.1 (Windows, Linux, Mac): https://github.com/mrl808/launchpad/releases
+- Wydania testowe: 0.9.0 (tylko Windows) i 0.9.1 (Windows, Linux, Mac): https://github.com/mrl808/launchpad-studio/releases
 - Linux (AppImage, `.deb`, `.pacman`) i Mac (arm64, x64): GitHub Actions buduje je i uruchamia (`tests/smoke.mjs`), Arch w kontenerze.
   Na Linuksie nie używamy `audify`: jego `rt_callback` zwalnia pamięć z błędnym rozmiarem i Electron kończy za to proces.
   Program jest w `/opt/launchpad-studio`, bo izolacja Chromium nie działa ze spacją w ścieżce. Wersja arm64 powstaje na Macu z Intelem;
@@ -41,9 +41,11 @@ Opis funkcji i budowy kodu: `README.md`.
    i opublikować dopiero, gdy 0.9.2 jest w Releases (kolejność ma znaczenie dla aktualizacji). Następne tylko na prośbę użytkownika:
    `npm version patch --no-git-tag-version`, scalenie do `master`, workflow `build.yml` z `publish=true` (uruchomienie z sesji działa).
    Wersja 1.0.0 dopiero po udanych testach z punktów 2 i 3.
-   Po 0.9.3 użytkownik może odłączyć fork (*Settings → General → Danger Zone → Leave fork network*, nieodwracalne) i zmienić opis
-   repozytorium; z sesji w chmurze ustawień repozytorium nie da się zmienić. Po odłączeniu sprawdzić, czy wydania zostały,
-   bo z nich korzysta aktualizacja w programie.
+   0.9.3 to commit `91985f0`: scalić do master dokładnie jego, bez późniejszej zmiany adresów.
+   Fork odłączony 22.12.2026, wydania 0.9.0 i 0.9.1 zostały. Repozytorium dostaje nazwę `launchpad-studio`: użytkownik zmienia ją sam
+   (*Settings → General → Repository name*) **po wydaniu 0.9.3**. Adresy w plikach są już nowe i wejdą do następnej wersji.
+   Starsze wersje korzystają z przekierowania GitHuba, więc nie zakładać nowego repozytorium o nazwie `launchpad`.
+   Ustawień repozytorium (nazwa, opis) nie da się zmienić z sesji w chmurze.
 2. **Test na prawdziwym sprzęcie** (Windows, Launchpad Mini, 22.12.2026): program wykrywa urządzenie, diody zmieniają kolory, gra działa,
    ASIO gra. Znaleziony błąd: zmiana karty w panelu sterownika ASIO przełączała na wyjście systemowe i zapisywała to jako wybór.
    Poprawka jest w 0.9.3 (`recover` w `app.svelte.ts`), do sprawdzenia na sprzęcie. Zostało:

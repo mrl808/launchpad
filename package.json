@@ -30,7 +30,7 @@
     "publish": {
       "provider": "github",
       "owner": "mrl808",
-      "repo": "launchpad"
+      "repo": "launchpad-studio"
     },
     "directories": {
       "output": "release"

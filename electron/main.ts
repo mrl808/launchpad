@@ -24,7 +24,7 @@ ipcMain.on('engine-connect', function connect(event) {
 });
 
 // Aktualizacje z wydań na GitHubie. Nic nie pobiera się bez kliknięcia „Pobierz i zainstaluj”.
-const PAGE = 'https://github.com/mrl808/launchpad/releases';
+const PAGE = 'https://github.com/mrl808/launchpad-studio/releases';
 // Sam aktualizuje się tylko program z instalatora Windows i AppImage. Mac wymaga do tego płatnego podpisu, a .deb i .pacman hasła administratora.
 const portable = process.platform === 'win32' ? !!process.env.PORTABLE_EXECUTABLE_DIR : process.platform === 'linux' ? !process.env.APPIMAGE : true;
 let update: { state: string; version: string; next?: string; done?: number; portable: boolean } = { state: 'idle', version: app.getVersion(), portable };

@@ -5,7 +5,7 @@ Działa na Windowsie (także przez **ASIO**), Linuksie i Macu oraz w Chrome i Ed
 
 ## Uruchomienie
 
-Programy są w [Releases](https://github.com/mrl808/launchpad/releases):
+Programy są w [Releases](https://github.com/mrl808/launchpad-studio/releases):
 
 | System | Plik | Instalacja |
 |---|---|---|
