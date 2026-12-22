@@ -29,7 +29,7 @@
   $effect(() => { if (app.mode === 'practice') side = 'view'; });
   let toasts: HTMLElement;
   // otwarte okno dialogowe zasłania wszystko poza tym, co pokazano po nim
-  $effect(() => { if (!toasts.matches(':popover-open')) toasts.showPopover(); else if ((app.toast || app.busy) && document.querySelector('dialog[open]')) { toasts.hidePopover(); toasts.showPopover(); } });
+  $effect(() => { const news = app.toast || app.busy; if (!toasts.matches(':popover-open')) toasts.showPopover(); else if (news && document.querySelector('dialog[open]')) { toasts.hidePopover(); toasts.showPopover(); } });
   let meter = $state(0);
   $effect(() => { const id = setInterval(() => { meter = Math.min(1, app.engine.peak); app.engine.peak *= 0.6; }, 50); return () => clearInterval(id); });
   $effect(() => { document.documentElement.lang = lang(); });

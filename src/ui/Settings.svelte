@@ -29,7 +29,7 @@
 </script>
 <dialog aria-labelledby="settings-title" bind:this={dialog} onclose={() => (app.padTest = null)} onclick={(e) => { if (e.target === dialog) dialog?.close(); }}>
   <div class="stack">
-    <div class="row"><h2 id="settings-title" class="grow">{t('Settings')}</h2><button class="quiet icon" aria-label={t('Close')} title={t('Close')} onclick={() => dialog?.close()}><Icon name="close" /></button></div>
+    <div class="row dialog-head"><h2 id="settings-title" class="grow">{t('Settings')}</h2><button class="quiet icon" aria-label={t('Close')} title={t('Close')} onclick={() => dialog?.close()}><Icon name="close" /></button></div>
     <label class="field"><span>{t('Language')}</span><select aria-label="Language" value={lang()} onchange={(e) => setLang(e.currentTarget.value as Lang)}>{#each Object.entries(LANGS) as [id, name]}<option value={id} lang={id}>{name}</option>{/each}</select></label>
     <h3 class="divided">{t('Pads on screen')}</h3>
     <div class="field"><span>{t('Look')}</span><div class="seg" role="group" aria-label={t('Look')}>{#each Object.entries(SKINS) as [id, name]}<button class:on={app.settings.skin === id} aria-pressed={app.settings.skin === id} onclick={() => { app.settings.skin = id as Skin; app.saveSettings(); }}>{name}</button>{/each}</div></div>
@@ -58,7 +58,7 @@
         {#if o.api === 'asio'}<p class="muted">{t('The driver\'s own options are in its program, usually an icon next to the Windows clock.')}</p>{/if}
       {/if}
     {:else}<p class="muted">{t('The browser uses the system output. ASIO works only in the Windows app.')}</p>{/if}
-    <div class="row"><button onclick={() => app.testSound()}>{t('Test sound')}</button>{#if app.engine.hasNative}<button disabled={busy} onclick={() => void scan()}>{t('Find sound cards again')}</button>{/if}<span class="muted">{app.audioInfo}</span></div>
+    <div class="row"><button onclick={() => void app.testSound()}>{t('Test sound')}</button>{#if app.engine.hasNative}<button disabled={busy} onclick={() => void scan()}>{t('Find sound cards again')}</button>{/if}<span class="muted">{app.audioInfo}</span></div>
     <h3 class="divided">Launchpad</h3>
     <p role="status">{t(app.midiStatus)}</p>
     <div class="row">

@@ -4,6 +4,8 @@
 
 - ASIO: changing the card or buffer in the driver's own program no longer switches you to the system output
 - Your sound card choice is kept even when the card does not work for a moment, with the reason and a Try again button in the settings
+- Messages are no longer hidden behind the settings window
+- The close button stays visible when you scroll the settings
 
 ## 0.9.2 (2026-12-22)
 

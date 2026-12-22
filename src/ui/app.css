@@ -62,6 +62,8 @@ input[type='checkbox']:checked::before { translate: 14px 0; background: #1b1300;
 .wide > button { flex: 1 1 auto; }
 .divided { border-top: 1px solid var(--line); padding-top: 14px; }
 dialog { max-height: 88vh; overflow: auto; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.5); }
+/* nagłówek z krzyżykiem zostaje na górze przy przewijaniu; ujemne marginesy zakrywają odstęp okna */
+.dialog-head { position: sticky; top: -20px; z-index: 3; margin: -20px -20px 0; padding: 14px 20px 10px; background: var(--panel); }
 dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (pointer: coarse) { button, select, input[type='text'], input[type='number'] { min-height: 42px; } button.icon { width: 42px; } .seg button { min-height: 38px; } input[type='range'] { height: 36px; } }

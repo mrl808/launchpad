@@ -10,6 +10,10 @@ on:
         default: false
 permissions:
   contents: read
+# nowsza zmiana na tej samej gałęzi zastępuje starsze próby (Maców jest mało); wydań nic nie przerywa
+concurrency:
+  group: ${{ github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: true
 jobs:
   windows:
     runs-on: windows-latest

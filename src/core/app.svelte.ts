@@ -258,8 +258,10 @@ class App {
     else this.say(api === 'asio' ? t('No ASIO driver found. Install your sound card\'s driver or ASIO4ALL.') : t('No sound card found'), true);
   }
   /** Trzy dźwięki po kolei; na zmianę z lewej, z prawej i ze środka. */
-  testSound(): void {
+  async testSound(): Promise<void> {
     this.gesture();
+    await this.audioTurn; // karta może się jeszcze otwierać
+    for (let i = 0; i < 40 && !this.engine.ready; i++) await new Promise((ok) => setTimeout(ok, 25));
     const now = this.engine.now() + 0.05;
     [[60, -1], [64, 1], [67, 0]].forEach(([note, pan], i) => this.trigger(`test${i}`, { kind: 'synth', inst: 'bell', note }, { ...newPad(), pan, channel: 7, volume: 0.9 }, 1, now + i * 0.45));
   }

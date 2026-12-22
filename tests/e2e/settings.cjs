@@ -51,6 +51,9 @@ const OUT = process.argv[2];
   assert.equal(await sys.inputValue(), 'asio'); assert.equal(await card.inputValue(), 'ASIO4ALL v2'); assert.equal(await dlg.locator('.issue').count(), 0);
   // karta nie działa wcale: druga próba w nowym procesie, potem dźwięk systemowy, ale wybór zostaje i da się ponowić
   const c0 = await pg.evaluate(() => window.__connects); await pg.evaluate(() => { window.__broken = true; window.__fault(); }); await dlg.locator('.issue').waitFor(); assert((await dlg.locator('.issue').innerText()).includes('zła karta'));
+  // komunikat leży nad oknem ustawień: wygląda tak samo z oknem i bez niego (elementFromPoint pomija wszystko poza oknem)
+  { const r = await pg.locator('.toasts .error').boundingBox(), look = async () => (await pg.screenshot({ clip: { x: r.x + 60, y: r.y + 8, width: r.width - 120, height: r.height - 12 } })).toString('base64'), a = await look();
+    await dlg.evaluate((d) => { d.style.visibility = 'hidden'; }); const b = await look(); await dlg.evaluate((d) => { d.style.visibility = ''; }); assert(a === b, 'okno zasłania komunikat'); }
   assert.equal(await pg.evaluate(() => window.__connects), c0 + 1); assert.equal(await sys.inputValue(), 'asio'); if (OUT) await pg.screenshot({ path: `${OUT}/issue.png` });
   await pg.evaluate(() => { window.__broken = false; }); await btn('Spróbuj ponownie').click(); await until(() => dlg.locator('.issue').count(), 0); assert.equal(await opened(), 'asio|ASIO4ALL v2');
   // szybkie zmiany nie wchodzą sobie w drogę: wygrywa ostatnia
@@ -65,6 +68,9 @@ const OUT = process.argv[2];
   await pg.evaluate(() => { window.__host.length = 0; window.__midi(0x90, 0, 127); window.__midi(0x90, 0, 0); window.__midi(0x90, 0x77, 127); window.__midi(0xb0, 104, 127); });
   await dlg.getByText('Odebrane przyciski: 3 z 80').waitFor(); assert.equal(await pg.evaluate(() => window.__host.length), 0, 'w teście pady nie grają');
   if (OUT) { await dlg.locator('.test').scrollIntoViewIfNeeded(); await pg.screenshot({ path: `${OUT}/test.png` }); }
+  // krzyżyk widać też na samym dole ustawień
+  await dlg.evaluate((d) => { d.scrollTop = d.scrollHeight; }); await pg.waitForTimeout(100); if (OUT) await pg.screenshot({ path: `${OUT}/bottom.png` });
+  assert(await dlg.getByRole('button', { name: 'Zamknij' }).evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), 'krzyżyk zniknął po przewinięciu');
   await btn('Zakończ test').click(); assert.equal(await dlg.locator('.test').count(), 0);
   await pg.keyboard.press('Escape');
 

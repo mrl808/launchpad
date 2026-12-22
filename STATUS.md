@@ -36,7 +36,8 @@ Opis funkcji i budowy kodu: `README.md`.
 
 ## Do zrobienia
 
-1. **Wydanie 0.9.2** użytkownik zlecił 22.12.2026; sprawdź, czy jest w Releases. Kolejne tylko na jego prośbę:
+1. **Wydanie 0.9.2** zlecone 22.12.2026. Pierwsza próba nie wyszła, bo GitHub nie przydzielił Maca; ponowiona (przebieg 51087364253).
+   Gdy to się powtarza: `gh api -X POST …/runs/{id}/rerun-failed-jobs`. Poprawki ASIO i ustawień z gałęzi czekają na 0.9.3, tylko na prośbę użytkownika:
    `npm version patch --no-git-tag-version`, scalenie do `master`, workflow `build.yml` z `publish=true` (uruchomienie z sesji działa).
    Wersja 1.0.0 dopiero po udanych testach z punktów 2 i 3.
 2. **Test na prawdziwym sprzęcie** (Windows, Launchpad Mini, 22.12.2026): program wykrywa urządzenie, diody zmieniają kolory, gra działa,

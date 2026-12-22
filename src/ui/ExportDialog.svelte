@@ -13,7 +13,7 @@
 </script>
 <dialog aria-labelledby="export-title" bind:this={dialog} onclick={(e) => { if (e.target === dialog) dialog?.close(); }}>
   <div class="stack">
-    <div class="row"><h2 id="export-title" class="grow">{t('Save to file')}</h2><button class="quiet icon" aria-label={t('Close')} title={t('Close')} onclick={() => dialog?.close()}><Icon name="close" /></button></div>
+    <div class="row dialog-head"><h2 id="export-title" class="grow">{t('Save to file')}</h2><button class="quiet icon" aria-label={t('Close')} title={t('Close')} onclick={() => dialog?.close()}><Icon name="close" /></button></div>
     {#each kinds as [id, name, what]}
       {const busy = $derived(app.exporting?.kind === id)}
       {const off = $derived((id === 'mp3' || id === 'wav') && !app.length)}
