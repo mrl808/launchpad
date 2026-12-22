@@ -1,7 +1,6 @@
 # Status projektu (22.12.2026)
 
-Na `master` jest wersja 0.9.0 z pięcioma językami i nowym interfejsem.
-Nowe funkcje (niżej: „Studio”) są na gałęzi `claude/nice-goodall-dnajn1` i czekają na zgodę na scalenie.
+Na `master` jest wersja 0.9.0 z pięcioma językami, nowym interfejsem i nowymi funkcjami (niżej: „Studio”).
 Opis funkcji i budowy kodu: `README.md`.
 
 ## Ustalenia z użytkownikiem
@@ -22,12 +21,12 @@ Opis funkcji i budowy kodu: `README.md`.
 - Studio: import MP3/WAV z automatycznym cięciem i trudnością, trudność MIDI, malowanie świateł, oś czasu, dogrywanie,
   układanie wzorów, eksport MP3/WAV/UniPack, cięcie sampli, dopasowanie tempa, głośność kroku, nagrywanie z wejścia ASIO,
   nauka fragmentami z oceną równości i historią, gry i pokazy, Launchpad Pro, klawiatura MIDI, ikona, aktualizacje.
-- GitHub Actions buduje pliki `.exe`. Udany przebieg `master` z commita `245c95d` (jeszcze bez „Studia”):
-  https://github.com/mrl808/launchpad/actions/runs/51041617318
+- GitHub Actions buduje pliki `.exe`. Udany przebieg ze „Studiem” z commita `caa6fd4`:
+  https://github.com/mrl808/launchpad/actions/runs/51046750213
 
 ## Do zrobienia
 
-1. **Wydanie testowe 0.9.0** (pre-release), najlepiej po scaleniu „Studia”. Tag `v0.9.0` z `master`, pliki `Setup` i `Portable` z najnowszego udanego przebiegu Actions na `master`.
+1. **Wydanie testowe 0.9.0** (pre-release), ze „Studiem”. Tag `v0.9.0` z `master`, pliki `Setup` i `Portable` z najnowszego udanego przebiegu Actions na `master`.
    Publikuje użytkownik ręcznie: https://github.com/mrl808/launchpad/releases/new?tag=v0.9.0
    Sesje w chmurze dostają 403 przy tworzeniu wydań, a sieć blokuje pobranie artefaktu (`productionresultssa7.blob.core.windows.net`).
    Aktualizacje w programie zadziałają tylko wtedy, gdy w wydaniu są też `latest.yml` i `*.blockmap` z tego samego artefaktu.
