@@ -4,6 +4,7 @@
   import { LANGS, lang, setLang, t, type Lang } from '../core/i18n.svelte';
   import { keyboard } from '../core/keyboard.svelte';
   import type { Skin } from '../core/storage';
+  import type { SoundApi } from '../engine/client';
   import { app } from '../core/app.svelte';
   let { dialog = $bindable() }: { dialog?: HTMLDialogElement } = $props();
   const o = $derived(app.settings.output);
@@ -17,6 +18,9 @@
   /** wejścia ma to samo urządzenie, przez które gra dźwięk */
   const inputs = $derived(app.audioDevices.find((d) => d.api === o.api && d.name === o.name)?.inputs ?? (o.input >= 0 ? o.input + o.inputs : 0));
   function tune(p: { frames?: number; queue?: number; input?: number; inputs?: number }): void { Object.assign(app.settings.output, p); app.saveSettings(); void app.setOutput(o.api, o.name); }
+  const SYSTEMS = $derived<[SoundApi, string][]>(app.engine.platform === 'darwin' ? [['core', t('Chosen sound card ({0})', 'Core Audio')]]
+    : app.engine.platform === 'linux' ? [['device', t('Chosen sound card')]]
+    : [['wasapi', t('Chosen sound card ({0})', 'WASAPI')], ['asio', t('ASIO driver (shortest delay)')]]);
   const SKINS = $derived({ glass: t('Glass'), matte: t('Matte'), flat: t('Flat') });
   const keys = $derived<[string[], string][]>([
     [[t('Space')], t('Play or pause song')], [['Enter'], t('Record loop')], [['Esc'], t('Stop everything')],
@@ -35,12 +39,11 @@
     <label class="field"><span>{t('Volume')}</span><Range aria-label={t('Master volume')} value={app.fx.volume} oninput={(e) => app.setFx({ volume: e.currentTarget.valueAsNumber })} /></label>
     {#if app.engine.hasNative}
       <label class="field"><span>{t('Play through')}</span><select value={o.api} disabled={busy} onchange={(e) => void system(e.currentTarget)}>
-        <option value="web">{t('Windows default sound card')}</option>
-        <option value="wasapi">{t('Chosen sound card (WASAPI)')}</option>
-        <option value="asio">{t('ASIO driver (shortest delay)')}</option>
+        <option value="web">{t('System default sound card')}</option>
+        {#each SYSTEMS as [id, name]}<option value={id}>{name}</option>{/each}
       </select></label>
       {#if o.api !== 'web'}<label class="field"><span>{t('Sound card')}</span><select value={o.name} disabled={busy} onchange={(e) => void app.setOutput(o.api, e.currentTarget.value)}>{#each known as d}<option value={d.name}>{d.name}</option>{/each}</select></label>{/if}
-      {#if o.api !== 'web'}
+      {#if o.api !== 'web' && o.api !== 'device'}
         <label class="field"><span>{t('Buffer')}</span><select value={o.frames} onchange={(e) => tune({ frames: +e.currentTarget.value })}>{#each [32, 64, 128, 256, 512, 1024] as n}<option value={n}>{t('{0} samples', n)}</option>{/each}</select></label>
         <label class="field"><span>{t('Reserve')}</span><select value={o.queue} onchange={(e) => tune({ queue: +e.currentTarget.value })}>{#each [1, 2, 3, 4, 6] as n}<option value={n}>{t('{0} × buffer', n)}</option>{/each}</select></label>
         {#if inputs}<label class="field"><span>{t('Record from')}</span><select value="{o.input}|{o.inputs}" onchange={(e) => { const [input, n] = e.currentTarget.value.split('|').map(Number); tune({ input, inputs: n }); }}>

@@ -2,17 +2,19 @@ import workletUrl from './worklet.ts?worker&url';
 import type { EngineIn, EngineOut } from './protocol';
 import { KIT, renderDrum } from './drums';
 
-/** Stan aktualizacji programu. `portable`: wersja bez instalatora, którą trzeba pobrać samemu. */
+/** Stan aktualizacji programu. `portable`: wersja, która nie zaktualizuje się sama i trzeba ją pobrać. */
 export interface UpdateInfo { state: 'idle' | 'checking' | 'none' | 'available' | 'loading' | 'ready' | 'error'; version: string; next?: string; done?: number; portable: boolean }
 /** `inputs`: liczba wejść nagrywania, które ma to samo urządzenie. */
-export interface OutputDevice { api: 'web' | 'asio' | 'wasapi'; name: string; inputs?: number }
+/** Wyjście: `web` = domyślne systemu, dalej Windows (`asio`, `wasapi`), Linux (`device`: karta wybrana przez Chromium) i macOS (`core`). */
+export type SoundApi = 'web' | 'asio' | 'wasapi' | 'core' | 'device';
+export interface OutputDevice { api: SoundApi; name: string; inputs?: number }
 /** `input`: pierwsze wejście do nagrywania (-1 = bez wejścia), `channels`: jedno albo dwa. */
 export interface OutputConfig extends OutputDevice { frames: number; queue: number; input?: number; channels?: number }
 export interface OutputInfo { api: string; name: string; rate: number; latencyMs: number }
 export interface NativeStatus { t: 'opened'; rate: number; frames: number; latency: number }
 
 declare global {
-  interface Window { desktop?: { native: true; connect(): void; updates?: { check(): void; install(): void; listen(fn: (x: UpdateInfo) => void): void } } }
+  interface Window { desktop?: { native: true; platform?: string; connect(): void; updates?: { check(): void; install(): void; listen(fn: (x: UpdateInfo) => void): void } } }
 }
 
 /** Łączy interfejs z silnikiem, niezależnie od tego, gdzie on działa. */
@@ -24,6 +26,7 @@ export class EngineClient {
   rate = 48000;
   info: OutputInfo | null = null;
   readonly hasNative = !!window.desktop?.native;
+  readonly platform = window.desktop?.platform ?? 'win32';
 
   private ctx: AudioContext | null = null;
   private send: ((m: EngineIn) => void) | null = null;
@@ -71,8 +74,10 @@ export class EngineClient {
 
   async open(cfg: OutputConfig): Promise<OutputInfo> {
     await this.close();
-    if (cfg.api === 'web') {
-      const ctx = new AudioContext({ latencyHint: 'interactive' });
+    if (cfg.api === 'web' || cfg.api === 'device') {
+      const sink = cfg.api === 'device' ? (await this.outputs()).find((d) => d.label === cfg.name) : null;
+      if (sink === undefined) throw new Error('No sound card found');
+      const ctx = new AudioContext({ latencyHint: 'interactive', ...(sink && { sinkId: sink.deviceId }) });
       await ctx.audioWorklet.addModule(workletUrl);
       const node = new AudioWorkletNode(ctx, 'launchpad-engine', { numberOfInputs: 0, outputChannelCount: [2] });
       node.port.onmessage = (e) => this.receive(e.data);
@@ -81,7 +86,7 @@ export class EngineClient {
       this.rate = ctx.sampleRate;
       this.attach((m) => node.port.postMessage(m));
       void ctx.resume();
-      this.info = { api: 'web', name: 'System default output', rate: ctx.sampleRate, latencyMs: ((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000 };
+      this.info = { api: cfg.api, name: cfg.name || 'System default output', rate: ctx.sampleRate, latencyMs: ((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000 };
     } else {
       const s = await this.request<NativeStatus>({ host: 'open', api: cfg.api, name: cfg.name, frames: cfg.frames, queue: cfg.queue, input: cfg.input ?? -1, channels: cfg.channels ?? 1 }, 'opened');
       this.rate = s.rate;
@@ -105,8 +110,12 @@ export class EngineClient {
     if (this.port) await this.request({ host: 'close' }, 'closed').catch(() => {});
   }
 
+  private async outputs(): Promise<MediaDeviceInfo[]> {
+    return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput' && d.label && d.deviceId !== 'default');
+  }
   async devices(): Promise<OutputDevice[]> {
     if (!this.hasNative) return [];
+    if (this.platform === 'linux') return (await this.outputs()).map((d) => ({ api: 'device', name: d.label, inputs: 0 }));
     return (await this.request<{ list: OutputDevice[] }>({ host: 'list' }, 'devices')).list;
   }
 

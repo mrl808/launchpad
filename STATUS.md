@@ -25,14 +25,15 @@ Opis funkcji i budowy kodu: `README.md`.
 - Pytanie o aktualizację przy starcie, wybór karty (Windows/WASAPI/ASIO), test dźwięku i Launchpada, ponowne łączenie,
   skórki i rozmiar padów, pełny ekran z wielodotykiem, klawiatura na całej siatce (`src/core/keyboard.svelte.ts`).
 - GitHub Actions instaluje, uruchamia i odinstalowuje program na Windowsie (`tests/windows-install.ps1`), bez Launchpada i ASIO.
-- GitHub Actions buduje pliki `.exe`. Udany przebieg ze „Studiem” z commita `caa6fd4`:
-  https://github.com/mrl808/launchpad/actions/runs/51046750213
+- Wydanie testowe 0.9.0 (tylko Windows): https://github.com/mrl808/launchpad/releases/tag/v0.9.0
+- Linux (AppImage, `.deb`, `.pacman`) i Mac (arm64, x64): GitHub Actions buduje je i uruchamia (`tests/smoke.mjs`), Arch w kontenerze.
+  Na Linuksie nie używamy `audify`: jego `rt_callback` zwalnia pamięć z błędnym rozmiarem i Electron kończy za to proces.
 
 ## Do zrobienia
 
-1. **Wydanie testowe 0.9.0** (pre-release) z `master`: Actions → „Aplikacja Windows” → Run workflow, zaznaczona publikacja.
-   Workflow sam buduje, sprawdza i wrzuca pliki do Releases. Użytkownik chce to uruchamiać na polecenie; publikować tylko, gdy o to poprosi.
-   Bezpośrednie tworzenie wydań z sesji w chmurze zwraca 403. Sieć blokuje pobranie artefaktu (`productionresultssa7.blob.core.windows.net`).
+1. **Wydanie 0.9.1 z Linuksem i Makiem**: opis jest w `CHANGELOG.md` pod `Unreleased`. `npm version patch --no-git-tag-version`, scalenie do `master`,
+   potem Actions → „Programy (Windows, Linux, Mac)” → Run workflow z publikacją. Tylko, gdy użytkownik o to poprosi.
+   Bezpośrednie tworzenie wydań z sesji w chmurze zwraca 403, ale uruchomienie workflow działa.
    Wersja 1.0.0 dopiero po udanych testach z punktów 2 i 3.
 2. **Test na prawdziwym sprzęcie**, najlepiej przed wydaniem:
    - czy program uruchamia się na Windowsie i wykrywa Launchpada,
@@ -65,6 +66,7 @@ Import i odtwarzanie porównano z kodem `kimjisub/unipad-android` i jego zestawe
   Tnie się całe nagranie, bez rozdzielania instrumentów. Najwyżej 512 padów, więc długie utwory mają rzadsze cięcia.
 - UniPack: pomijane są światła logo oraz okrągłe przyciski z dołu i lewej strony, a siatka jest ograniczona do 8×8.
 - Launchpad Mini MK3, X i MK2 (duży) są zaprogramowane z pamięci protokołu i niesprawdzone.
+- Mac nie ma podpisu Apple (płatne konto), więc nie aktualizuje się sam i wymaga zgody przy pierwszym uruchomieniu.
 - Pliki `.exe` nie są podpisane. Potrzebny jest płatny certyfikat w sekretach `CSC_LINK` i `CSC_KEY_PASSWORD`; workflow już je czyta.
 - Zmiana czegokolwiek w utworze wbudowanym (także głośności w mikserze) tworzy kopię „(moja wersja)”.
 

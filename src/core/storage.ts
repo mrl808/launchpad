@@ -1,10 +1,11 @@
+import type { SoundApi } from '../engine/client';
 import { DEFAULT_FX } from '../engine/dsp';
 import { upgrade, type Level, type Project } from './types';
 import type { GameId, Show } from './games';
 import type { Result } from './practice';
 export interface SetlistItem { id: string; project: string }
 export type Skin = 'glass' | 'matte' | 'flat';
-export interface Settings { skin: Skin; padSize: number; keyLabels: boolean; volume: number; output: { api: 'web' | 'asio' | 'wasapi'; name: string; frames: number; queue: number; input: number; inputs: number }; setlist: SetlistItem[]; current: string; midiOut: string; effect: 'ripple' | 'cross' | 'none'; midiIn: string; idle: Show | 'none'; level: Level; wait: boolean; results: Record<string, Result[]>; best: Partial<Record<GameId, number>>; updates: boolean }
+export interface Settings { skin: Skin; padSize: number; keyLabels: boolean; volume: number; output: { api: SoundApi; name: string; frames: number; queue: number; input: number; inputs: number }; setlist: SetlistItem[]; current: string; midiOut: string; effect: 'ripple' | 'cross' | 'none'; midiIn: string; idle: Show | 'none'; level: Level; wait: boolean; results: Record<string, Result[]>; best: Partial<Record<GameId, number>>; updates: boolean }
 export const DEFAULT_SETTINGS: Settings = { skin: 'matte', padSize: 1, keyLabels: false, volume: DEFAULT_FX.volume, output: { api: 'web', name: '', frames: 128, queue: 2, input: -1, inputs: 1 }, setlist: [], current: '', midiOut: '', effect: 'ripple', midiIn: 'all', idle: 'none', level: 'medium', wait: true, results: {}, best: {}, updates: true };
 
 const db = new Promise<IDBDatabase>((ok, no) => {

@@ -1,4 +1,4 @@
-name: Aplikacja Windows
+name: Programy (Windows, Linux, Mac)
 on:
   push:
     branches: [master, 'claude/**']
@@ -37,6 +37,8 @@ jobs:
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      - name: Uruchom i sprawdź proces dźwięku
+        run: node tests/smoke.mjs "release/win-unpacked/Launchpad Studio.exe"
       - name: Zainstaluj, uruchom i odinstaluj
         shell: pwsh
         run: ./tests/windows-install.ps1
@@ -48,22 +50,91 @@ jobs:
             release/latest.yml
             release/*.blockmap
           if-no-files-found: error
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update && sudo apt-get install -y libarchive-tools xvfb pulseaudio pulseaudio-utils
+      - run: npm ci
+      - run: npm run dist:linux
+      - name: Udawana karta dźwiękowa
+        run: pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink sink_name=proba
+      - name: "Ubuntu: zainstaluj, uruchom i odinstaluj .deb"
+        run: |
+          sudo apt-get install -y ./release/*.deb
+          xvfb-run -a node tests/smoke.mjs --sound /usr/bin/launchpad-studio
+          sudo apt-get remove -y launchpad-studio && test ! -e /usr/bin/launchpad-studio
+      - name: "AppImage: uruchom"
+        run: chmod +x release/*.AppImage && xvfb-run -a node tests/smoke.mjs --sound release/*.AppImage
+      - name: "Arch: zainstaluj, uruchom i odinstaluj .pacman"
+        run: |
+          docker run --rm --privileged -v "$PWD:/w:ro" archlinux:latest bash -euc '
+            pacman -Syu --noconfirm --needed nodejs xorg-server-xvfb xorg-xauth >/dev/null
+            pacman -U --noconfirm /w/release/*.pacman
+            useradd -m gracz
+            su gracz -c "xvfb-run -a node /w/tests/smoke.mjs /usr/bin/launchpad-studio"
+            pacman -R --noconfirm launchpad-studio && test ! -e /usr/bin/launchpad-studio'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Launchpad-Studio-Linux
+          path: |
+            release/*.AppImage
+            release/*.deb
+            release/*.pacman
+            release/latest-linux.yml
+          if-no-files-found: error
+  mac:
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, arch: arm64 }
+          - { os: macos-15-intel, arch: x64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # Bez płatnego konta Apple: podpis zastępczy, który wystarcza do uruchomienia po zgodzie użytkownika.
+      - run: npm run dist:mac
+      - name: Skopiuj z obrazu dysku i uruchom
+        run: |
+          hdiutil attach release/*.dmg -mountpoint "$RUNNER_TEMP/dmg" -nobrowse -quiet
+          cp -R "$RUNNER_TEMP/dmg/Launchpad Studio.app" "$RUNNER_TEMP/"
+          hdiutil detach "$RUNNER_TEMP/dmg" -quiet
+          app="$RUNNER_TEMP/Launchpad Studio.app"
+          codesign --verify --deep --strict "$app"
+          test "$(lipo -archs "$app/Contents/MacOS/Launchpad Studio")" = "${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}"
+          node tests/smoke.mjs "$app/Contents/MacOS/Launchpad Studio"
+      # latest-mac.yml służy programowi tylko do sprawdzenia numeru, więc wystarczy jeden dla obu procesorów.
+      - if: matrix.arch == 'x64'
+        run: rm -f release/latest-mac.yml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Launchpad-Studio-Mac-${{ matrix.arch }}
+          path: |
+            release/*.dmg
+            release/latest-mac.yml
+          if-no-files-found: error
   release:
     if: inputs.publish && github.ref == 'refs/heads/master'
-    needs: windows
+    needs: [windows, linux, mac]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: Launchpad-Studio-Windows, path: files }
+        with: { pattern: Launchpad-Studio-*, merge-multiple: true, path: files }
       - name: Opublikuj wydanie
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           v=$(node -p "require('./package.json').version")
           node tools/notes.mjs > notes.md
-          test -f files/latest.yml
+          ls -l files
+          test -f files/latest.yml && test -f files/latest-linux.yml && test -f files/latest-mac.yml
           case "$v" in 0.*|*-*) pre=--prerelease ;; *) pre= ;; esac
           gh release create "v$v" files/* --target "$GITHUB_SHA" --title "Launchpad Studio $v" --notes-file notes.md $pre

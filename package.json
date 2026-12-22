@@ -8,6 +8,7 @@
   "license": "GPL-3.0-only",
   "private": true,
   "main": "dist-electron/main.cjs",
+  "desktopName": "launchpad-studio.desktop",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -18,7 +19,9 @@
     "app": "npm run build:electron && electron .",
     "preversion": "npm test && npm run check",
     "version": "node tools/changelog.mjs && git add CHANGELOG.md",
-    "dist": "npm run build:electron && electron-builder --win --publish never"
+    "dist": "npm run build:electron && electron-builder --win --publish never",
+    "dist:linux": "npm run build:electron && electron-builder --linux --publish never",
+    "dist:mac": "npm run build:electron && electron-builder --mac --publish never"
   },
   "build": {
     "appId": "io.github.launchpad.studio",
@@ -56,6 +59,65 @@
     },
     "portable": {
       "artifactName": "Launchpad-Studio-Portable-${version}.exe"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "executableName": "launchpad-studio",
+      "syncDesktopName": true,
+      "files": [
+        "!**/node_modules/audify/**"
+      ],
+      "category": "AudioVideo",
+      "synopsis": "Play, loop and learn songs on a Launchpad",
+      "maintainer": "Binary Drift Interactive",
+      "target": [
+        "AppImage",
+        "deb",
+        "pacman"
+      ],
+      "artifactName": "Launchpad-Studio-${version}.${ext}"
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libasound2 | libasound2t64",
+        "libpulse0"
+      ]
+    },
+    "pacman": {
+      "depends": [
+        "gtk3",
+        "nss",
+        "libxss",
+        "libxtst",
+        "libnotify",
+        "libsecret",
+        "at-spi2-core",
+        "xdg-utils",
+        "alsa-lib",
+        "libpulse"
+      ]
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.music",
+      "target": [
+        "dmg"
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "Launchpad-Studio-${version}-${arch}.dmg",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Recording sounds for the pads."
+      }
     }
   },
   "dependencies": {

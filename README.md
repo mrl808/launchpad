@@ -1,14 +1,26 @@
 # Launchpad Studio
 
 Granie na padach, pętle, sekwencer, nauka utworów i kolejka utworów na Novation Launchpad.
-Działa jako aplikacja Windows (także przez **ASIO**) oraz w Chrome i Edge.
+Działa na Windowsie (także przez **ASIO**), Linuksie i Macu oraz w Chrome i Edge.
 
 Projekt wyrósł z [temamagic/launchpad](https://github.com/temamagic/launchpad).
 
 ## Uruchomienie
 
-**Aplikacja Windows:** pobierz `Launchpad-Studio-Windows` z ostatniego udanego przebiegu w zakładce *Actions*.
-W środku jest instalator i wersja przenośna. Pliki nie są podpisane, więc Windows może wyświetlić ostrzeżenie.
+Programy są w [Releases](https://github.com/mrl808/launchpad/releases):
+
+| System | Plik | Instalacja |
+|---|---|---|
+| Windows | `Setup-….exe` albo `Portable-….exe` | uruchom; przenośna wersja nie wymaga instalacji |
+| Ubuntu, Debian | `….deb` | `sudo apt install ./Launchpad-Studio-….deb` |
+| Arch, Manjaro | `….pacman` | `sudo pacman -U Launchpad-Studio-….pacman` |
+| inny Linux | `….AppImage` | nadaj prawo uruchamiania i otwórz |
+| Mac z Apple Silicon | `…-arm64.dmg` | przeciągnij do *Aplikacji* |
+| Mac z Intelem | `…-x64.dmg` | przeciągnij do *Aplikacji* |
+
+Pliki nie są podpisane płatnym certyfikatem. Windows może pokazać ostrzeżenie. Mac za pierwszym razem zablokuje program:
+otwórz *Ustawienia systemowe → Prywatność i ochrona* i kliknij *Otwórz mimo to*.
+ASIO jest tylko na Windowsie. Na Macu można wybrać kartę przez Core Audio, na Linuksie dowolne wyjście systemu.
 
 Program z instalatora odinstalujesz w Windows: *Ustawienia → Aplikacje → Zainstalowane aplikacje → Launchpad Studio*.
 Twoje utwory zostają na dysku, więc wrócą po ponownej instalacji. Wersję przenośną wystarczy usunąć.
@@ -19,7 +31,7 @@ Twoje utwory zostają na dysku, więc wrócą po ponownej instalacji. Wersję pr
 npm install
 npm run dev      # przeglądarka
 npm run app      # aplikacja
-npm run dist     # instalator .exe (na Windowsie)
+npm run dist     # instalator .exe (na Windowsie); dist:linux i dist:mac na tamtych systemach
 ```
 
 ## Przyciski Launchpada
@@ -65,7 +77,7 @@ Wbudowane utwory to uproszczone aranżacje dzieł z domeny publicznej oraz włas
 ## ASIO
 
 *Ustawienia → Graj przez → Sterownik ASIO*; karty wyszukują się same. Potrzebny jest sterownik ASIO karty dźwiękowej albo ASIO4ALL.
-Bez ASIO zostaje domyślna karta Windows albo wybrana karta przez WASAPI. *Sprawdź dźwięk* gra trzy tony: z lewej, z prawej i ze środka.
+Bez ASIO zostaje domyślna karta systemu albo wybrana karta przez WASAPI. *Sprawdź dźwięk* gra trzy tony: z lewej, z prawej i ze środka.
 Panelu samego sterownika program nie otwiera, bo biblioteka dźwięku tego nie udostępnia.
 Tam też wybiera się wejście karty do nagrywania sampli.
 Trzaski oznaczają, że trzeba zwiększyć bufor lub zapas.
@@ -85,12 +97,12 @@ Wersje `0.x` są testowe, `1.0.0` będzie pierwszą sprawdzoną na sprzęcie. No
 1. Opisz zmiany na górze `CHANGELOG.md` pod nagłówkiem `## Unreleased`.
 2. `npm version patch` (poprawki, 0.9.0 → 0.9.1) albo `npm version minor` (nowe funkcje, 0.9.0 → 0.10.0).
    Polecenie uruchamia testy, wpisuje numer i datę do `CHANGELOG.md` i tworzy commit.
-3. Wyślij zmiany na `master` (tag utworzy wydanie). Na GitHubie wybierz *Actions → Aplikacja Windows → Run workflow*,
+3. Wyślij zmiany na `master` (tag utworzy wydanie). Na GitHubie wybierz *Actions → Programy (Windows, Linux, Mac) → Run workflow*,
    zaznacz publikację i uruchom. Po udanych testach pliki same trafią do *Releases*. Bez zaznaczenia nic się nie publikuje.
 
 Program sprawdza wydania przy starcie i po kliknięciu *Ustawienia → Sprawdź aktualizacje*. Gdy przy starcie jest nowa wersja, pyta:
 *Tak*, *Później* (zapyta przy następnym starcie) albo *Nie pytaj ponownie* (przywrócisz to w ustawieniach). Wersja z instalatora aktualizuje się sama
-po zgodzie, przenośna otwiera stronę pobierania. Bez wyższego numeru wersji i pliku `latest.yml` aktualizacja się nie pojawi.
+po zgodzie, tak samo AppImage. Wersja przenośna, `.deb`, `.pacman` i Mac otwierają stronę pobierania. Bez wyższego numeru wersji i pliku `latest.yml` aktualizacja się nie pojawi.
 
 ## Budowa
 
@@ -103,6 +115,7 @@ po zgodzie, przenośna otwiera stronę pobierania. Bez wyższego numeru wersji i
 - `src/core/analyze.ts`, `autosong.ts`: tempo i cięcie nagrań; `render.ts`: eksport dźwięku bez grania na żywo
 - `build/icon.png`: ikona programu, wyrenderowana z `public/icon.svg`
 - `index.html`: ekran startowy, zdejmuje go `src/main.ts`
+- `tests/smoke.mjs`: próba gotowego programu na każdym systemie (okno, Web MIDI, dźwięk)
 - `tests/windows-install.ps1`: próba instalacji, uruchomienia i odinstalowania na Windowsie w GitHub Actions
 
 Testy: `npm test`, typy: `npm run check`. Licencja: GPLv3. Logo i nazwa [Binary Drift Interactive](https://binarydrift.org/) (`public/binarydrift.webp`) należą do studia i nie są objęte tą licencją.

@@ -1,4 +1,4 @@
-import { EngineClient, type OutputDevice, type UpdateInfo } from '../engine/client';
+import { EngineClient, type OutputDevice, type SoundApi, type UpdateInfo } from '../engine/client';
 import { DEFAULT_FX } from '../engine/dsp';
 import { KIT, renderDrum } from '../engine/drums';
 import { INSTRUMENTS, type EngineIn, type Fx } from '../engine/protocol';
@@ -192,7 +192,7 @@ class App {
   gesture(): void { this.engine.resume(); this.started = true; }
 
   // ── dźwięk ───────────────────────────────────────────────
-  async setOutput(api: 'web' | 'asio' | 'wasapi', name: string): Promise<void> {
+  async setOutput(api: SoundApi, name: string): Promise<void> {
     this.stopAll();
     const o = this.settings.output;
     try {
@@ -206,7 +206,7 @@ class App {
     }
   }
   /** Wybór rodzaju wyjścia: szuka kart, jeśli trzeba, i od razu otwiera pierwszą pasującą. */
-  async setSoundSystem(api: 'web' | 'asio' | 'wasapi'): Promise<void> {
+  async setSoundSystem(api: SoundApi): Promise<void> {
     if (api === 'web') return this.setOutput('web', '');
     if (!this.audioDevices.some((d) => d.api === api)) await this.scanAudio(true);
     const d = this.audioDevices.find((x) => x.api === api);
@@ -225,7 +225,9 @@ class App {
       this.audioDevices = await this.engine.devices();
       const o = this.settings.output;
       if (o.api !== 'web') await this.setOutput(o.api, o.name);
-      if (!quiet && !this.audioDevices.some((d) => d.api === 'asio')) this.say(t('No ASIO driver found. Install your sound card\'s driver or ASIO4ALL.'), true);
+      if (quiet) return;
+      if (this.engine.platform === 'win32' && !this.audioDevices.some((d) => d.api === 'asio')) this.say(t('No ASIO driver found. Install your sound card\'s driver or ASIO4ALL.'), true);
+      else if (!this.audioDevices.length) this.say(t('No sound card found'), true);
     } catch (e) { this.say(message(e), true); }
   }
   saveSettings(): void { store.saveSettings($state.snapshot(this.settings)); }

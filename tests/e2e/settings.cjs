@@ -58,5 +58,24 @@ const OUT = process.argv[2];
   await pg.addInitScript(() => { window.__asio = false; }); await start(); await btn('Ustawienia').click();
   assert.equal(await sys.inputValue(), 'wasapi'); assert.equal(await dlg.getByLabel('Głośność główna').inputValue(), '0.3');
   await sys.selectOption('asio'); await pg.getByText('Nie znaleziono sterownika ASIO', { exact: false }).waitFor(); await until(() => sys.inputValue(), 'wasapi');
+  // na Linuksie i Macu nie ma mowy o ASIO, a karta otwiera się tak samo
+  for (const [platform, api, name] of [['linux', 'device', 'Wybrana karta'], ['darwin', 'core', 'Wybrana karta (Core Audio)']]) {
+    const p2 = await (await br.newContext({ viewport: { width: 1360, height: 860 } })).newPage(); p2.setDefaultTimeout(6000);
+    await p2.addInitScript((platform) => {
+      localStorage.setItem('lang', 'pl'); window.__sinks = []; window.__opened = [];
+      navigator.mediaDevices.enumerateDevices = async () => ['default', 'usb'].map((d) => ({ kind: 'audiooutput', deviceId: d, label: `Karta ${d}` }));
+      const Real = AudioContext; window.AudioContext = class extends Real { constructor(o = {}) { const { sinkId, ...rest } = o; super(rest); if (sinkId) window.__sinks.push(sinkId); } };
+      window.desktop = { native: true, platform, connect() { const c = new MessageChannel(); c.port1.onmessage = ({ data }) => {
+        if (data.host === 'list') c.port1.postMessage({ t: 'devices', list: [{ api: 'core', name: 'Karta usb', inputs: 0 }] });
+        if (data.host === 'open') { window.__opened.push(data.api); c.port1.postMessage({ t: 'opened', rate: 48000, frames: data.frames, latency: 256 }); }
+        if (data.host === 'close') c.port1.postMessage({ t: 'closed' }); }; window.postMessage('engine-port', '*', [c.port2]); } };
+    }, platform);
+    await p2.goto('http://localhost:4173/'); await p2.locator('#splash').waitFor({ state: 'detached' }); await p2.getByRole('button', { name: 'Ustawienia', exact: true }).click();
+    const s2 = p2.locator('dialog[open]').getByLabel('Graj przez');
+    assert.deepEqual(await s2.locator('option').allTextContents(), ['Domyślna karta systemu', name]);
+    await s2.selectOption(api); await p2.locator('dialog[open]').getByLabel('Karta dźwiękowa').waitFor(); await until(() => s2.inputValue(), api);
+    assert.deepEqual(await p2.evaluate(() => [window.__sinks, window.__opened]), platform === 'linux' ? [['usb'], []] : [[], ['core']]);
+    assert.equal(await p2.locator('dialog[open]').getByText('Bufor', { exact: true }).count(), platform === 'linux' ? 0 : 1);
+  }
   assert.deepEqual(errs, []); console.log('SETTINGS OK'); await br.close();
 })().catch((e) => { console.error(e); process.exit(1); });

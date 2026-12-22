@@ -1,9 +1,11 @@
-/** Osobny proces z natywnym wyjściem dźwięku (ASIO / WASAPI przez RtAudio). */
+/** Osobny proces z natywnym wyjściem dźwięku (RtAudio: ASIO i WASAPI na Windowsie, Core Audio na Macu). */
 import { Engine } from '../src/engine/dsp';
 import type { MessagePortMain } from 'electron';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { RtAudio } = require('audify');
-const API: Record<string, number> = { asio: 6, wasapi: 7, dummy: 9, alsa: 2 };
+const API: Record<string, number> = { asio: 6, wasapi: 7, dummy: 9, core: 1 };
+// Bez Linuksa: audify zwalnia pamięć z błędnym rozmiarem (rt_callback), a Electron kończy za to proces. Kartę wybiera tam Chromium (`device`).
+const SYSTEM: Partial<Record<string, string[]>> = { win32: ['asio', 'wasapi'], darwin: ['core'] };
 const FLOAT32 = 0x10;
 
 let port: MessagePortMain | null = null;
@@ -86,7 +88,7 @@ function input(on: boolean): void {
 
 function list(): { api: string; name: string; inputs: number }[] {
   const out: { api: string; name: string; inputs: number }[] = [];
-  for (const api of process.platform === 'win32' ? ['asio', 'wasapi'] : ['alsa']) {
+  for (const api of SYSTEM[process.platform] ?? []) {
     try {
       const r = new RtAudio(API[api]);
       for (const d of r.getDevices()) if (d.outputChannels > 0) out.push({ api, name: d.name, inputs: d.inputChannels || 0 });

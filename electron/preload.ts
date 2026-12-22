@@ -11,7 +11,7 @@ ipcRenderer.on('engine-port', (e) => {
 });
 ipcRenderer.on('engine-died', () => died?.postMessage({ t: 'died' }));
 contextBridge.exposeInMainWorld('desktop', {
-  native: true, connect: () => ipcRenderer.send('engine-connect'),
+  native: true, platform: process.platform, connect: () => ipcRenderer.send('engine-connect'),
   updates: {
     check: () => ipcRenderer.send('update-check'), install: () => ipcRenderer.send('update-install'),
     listen: (fn: (x: unknown) => void) => { ipcRenderer.on('update', (_e, x) => fn(x)); ipcRenderer.send('update-hello'); },

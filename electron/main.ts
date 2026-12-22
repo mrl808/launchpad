@@ -22,7 +22,8 @@ ipcMain.on('engine-connect', (event) => {
 
 // Aktualizacje z wydań na GitHubie. Nic nie pobiera się bez kliknięcia „Pobierz i zainstaluj”.
 const PAGE = 'https://github.com/mrl808/launchpad/releases';
-const portable = !!process.env.PORTABLE_EXECUTABLE_DIR;
+// Sam aktualizuje się tylko program z instalatora Windows i AppImage. Mac wymaga do tego płatnego podpisu, a .deb i .pacman hasła administratora.
+const portable = process.platform === 'win32' ? !!process.env.PORTABLE_EXECUTABLE_DIR : process.platform === 'linux' ? !process.env.APPIMAGE : true;
 let update: { state: string; version: string; next?: string; done?: number; portable: boolean } = { state: 'idle', version: app.getVersion(), portable };
 const tell = (x: Partial<typeof update>) => { update = { ...update, ...x }; for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update', update); };
 autoUpdater.autoDownload = false; autoUpdater.autoInstallOnAppQuit = false;
@@ -38,7 +39,7 @@ ipcMain.on('update-check', () => {
   if (!app.isPackaged) { tell({ state: 'none' }); return; }
   if (update.state === 'checking' || update.state === 'loading') return;
   tell({ state: 'checking' });
-  autoUpdater.checkForUpdates().catch(() => tell({ state: 'error' }));
+  autoUpdater.checkForUpdates().then((r) => { if (!r) tell({ state: 'none' }); }).catch(() => tell({ state: 'error' }));
 });
 ipcMain.on('update-install', () => {
   if (update.state === 'ready') autoUpdater.quitAndInstall(true, true); // bez pytań instalatora, potem program wstaje sam

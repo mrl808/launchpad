@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Linux: AppImage, Ubuntu/Debian and Arch packages
+- Mac: separate downloads for Apple Silicon and Intel
+- Sound card choice that fits each system
+
 ## 0.9.0 (2026-12-22)
 
 First test release of Launchpad Studio.
