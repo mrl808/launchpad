@@ -40,8 +40,10 @@ const probe = async () => {
     const input = document.querySelector('input[type=file][accept*=".mp3"]'), files = new DataTransfer();
     files.items.add(new File([v.buffer], 'smoke.wav', { type: 'audio/wav' })); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true }));
     const added = await until(() => /BPM/.test(document.querySelector('.toasts')?.innerText ?? ''));
+    // komunikat pojawia się przed otwarciem utworu; bez czekania zapisałby się poprzedni
+    const opened = await until(() => [...document.querySelectorAll('input')].some((x) => x.value === 'smoke'));
     const mp3 = await until(() => { const b = document.querySelectorAll('dialog[aria-labelledby=export-title] .kind')[1]; return b && !b.disabled && b; });
-    if (!added || !mp3) return { added, text: document.querySelector('.toasts')?.innerText };
+    if (!added || !opened || !mp3) return { added: false, text: document.querySelector('.toasts')?.innerText };
     // zamiast okna zapisu sprawdzamy sam plik
     const url = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
     let file = null;
@@ -79,7 +81,7 @@ for (let i = 0; i < 5 && !got; i++) { await wait(1000); got = await inPage(probe
 if (!got) fail('okno nie odpowiada na pytania');
 console.log(JSON.stringify(got, null, 1));
 if (got.title !== 'Launchpad Studio' || got.pads !== 80) fail('zła zawartość okna');
-if (!got.work.added || !(got.work.mp3 > 50000)) fail('import albo eksport w osobnym wątku nie działa');
+if (!got.work.added || !(got.work.mp3 > 150000 && got.work.mp3 < 300000)) fail('import albo eksport w osobnym wątku nie działa');
 if (got.cards.t !== 'devices') fail('natywny dźwięk się nie wczytał');
 if (got.opened && got.opened.t !== 'error' && !got.playing) fail('proces dźwięku padł albo stoi');
 if (args.includes('--sound') && !got.playing) fail('karta dźwiękowa nie gra');
