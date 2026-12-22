@@ -1,6 +1,6 @@
 const Module = require('module'); const { EventEmitter } = require('events'); const assert = require('assert');
-let cb, inCb, inParams, writes = 0, peak = 0, closed = 0; 
-class RtAudio { getDevices() { return [{ id: 7, name: 'Fake ASIO', outputChannels: 8, inputChannels: 4, sampleRates: [44100, 48000], preferredSampleRate: 48000 }]; } openStream(o, i, f, r, n, s, ic, oc) { assert.equal(o.deviceId, 7); this.n = n; cb = oc; inParams = i; inCb = ic; return n; } write(b) { assert.equal(b.length, this.n * 8); writes++; for (let i = 0; i < b.length; i += 4) peak = Math.max(peak, Math.abs(b.readFloatLE(i))); } start() {} stop() {} closeStream() { closed++; } isStreamOpen() { return true; } isStreamRunning() { return true; } getStreamLatency() { return 256; } }
+let alive = true, cb, inCb, inParams, writes = 0, peak = 0, closed = 0; 
+class RtAudio { getDevices() { return [{ id: 7, name: 'Fake ASIO', outputChannels: 8, inputChannels: 4, sampleRates: [44100, 48000], preferredSampleRate: 48000 }]; } openStream(o, i, f, r, n, s, ic, oc) { assert.equal(o.deviceId, 7); this.n = n; cb = oc; inParams = i; inCb = ic; return n; } write(b) { assert.equal(b.length, this.n * 8); writes++; for (let i = 0; i < b.length; i += 4) peak = Math.max(peak, Math.abs(b.readFloatLE(i))); } start() {} stop() {} closeStream() { closed++; } isStreamOpen() { return alive; } isStreamRunning() { return true; } getStreamLatency() { return 256; } }
 const load = Module._load; Module._load = (n, ...a) => (n === 'audify' ? { RtAudio } : load(n, ...a));
 process.parentPort = new EventEmitter(); require('../../dist-electron/engine-host.cjs');
 const port = new EventEmitter(); const out = []; port.postMessage = (m) => out.push(m); port.start = () => {}; process.parentPort.emit('message', { ports: [port] });
@@ -15,4 +15,6 @@ say({ host: 'open', api: 'asio', name: 'Fake ASIO', frames: 128, queue: 2, input
 const chunk = (v) => { const f = new Float32Array(256); for (let i = 0; i < 256; i += 2) { f[i] = v; f[i + 1] = -v; } return Buffer.from(f.buffer); };
 inCb(chunk(0.9)); say({ host: 'input', on: true }); assert.equal(out.pop().t, 'input-on'); inCb(chunk(0.25)); inCb(chunk(0.5)); say({ host: 'input', on: false }); const got = out.pop(); inCb(chunk(0.9));
 assert.equal(got.l.length, 256); assert.deepEqual([got.l[0], got.r[0], got.l[200]], [0.25, -0.25, 0.5]); say({ host: 'list' }); say({ host: 'close' });
-console.log('HOST OK peak', peak.toFixed(2));
+// sterownik zamyka strumień po cichu (zmiana w jego panelu): interfejs musi się o tym dowiedzieć, i to raz
+say({ host: 'open', api: 'asio', name: 'Fake ASIO', frames: 128, queue: 2 }); out.length = 0; alive = false;
+setTimeout(() => { assert.deepEqual(out.filter((m) => m.t === 'error').map((m) => m.message), ['The audio driver stopped working']); console.log('HOST OK peak', peak.toFixed(2)); process.exit(0); }, 1300);

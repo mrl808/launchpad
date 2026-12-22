@@ -165,7 +165,7 @@ class App {
   async init(): Promise<void> {
     this.engine.onEnd = (key) => this.voiceEnded(key);
     this.engine.onRec = (l, r, done) => this.wavChunk(l, r, done);
-    this.engine.onNativeError = (m) => { this.say(t('Audio: {0}. Switching back to the system output.', message(m)), true); void this.setOutput('web', ''); };
+    this.engine.onNativeError = (m) => void this.recover(m);
     await this.refresh();
     const first = this.library.find((p) => p.id === this.settings.current) ?? this.library[0];
     this.use(first);
@@ -194,18 +194,60 @@ class App {
   gesture(): void { this.engine.resume(); this.started = true; }
 
   // ── dźwięk ───────────────────────────────────────────────
-  async setOutput(api: SoundApi, name: string): Promise<void> {
-    this.stopAll();
+  /** Dlaczego wybrana karta nie gra i słychać wyjście systemowe. Puste, gdy wszystko działa. */
+  audioIssue = $state('');
+  private audioTurn: Promise<unknown> = Promise.resolve();
+  /** Sterownik zniesie tylko jedno polecenie naraz, więc szybkie zmiany w ustawieniach czekają na siebie. */
+  private inTurn<T>(fn: () => Promise<T>): Promise<T> {
+    const x = this.audioTurn.then(fn);
+    this.audioTurn = x.catch(() => {});
+    return x;
+  }
+  /** Wybór karty zostaje w ustawieniach także wtedy, gdy teraz nie działa: przy następnym starcie próbujemy znowu. */
+  setOutput(api: SoundApi, name: string): Promise<void> {
+    this.settings.output = { ...this.settings.output, api, name };
+    this.saveSettings();
+    return this.inTurn(async () => {
+      this.stopAll();
+      let why: unknown;
+      for (let i = 0; i < (api === 'web' || api === 'device' ? 1 : 2); i++) {
+        // druga próba dostaje świeży proces, bo sterownik potrafi się zablokować
+        try { if (i) await this.engine.restart(); await this.openOutput(api, name); this.audioIssue = ''; return; } catch (e) { why = e; }
+      }
+      this.say(t('Could not open “{0}”: {1}. Using the system output.', name, message(why)), true);
+      if (api !== 'web') await this.useSystem(message(why));
+    });
+  }
+  private async openOutput(api: SoundApi, name: string): Promise<void> {
     const o = this.settings.output;
+    const i = await this.engine.open({ api, name, frames: o.frames, queue: o.queue, input: o.input, channels: o.inputs });
+    this.audio = { rate: i.rate, ms: i.latencyMs };
+  }
+  private async useSystem(why: string): Promise<void> {
+    this.audioIssue = why;
+    try { await this.openOutput('web', ''); } catch (e) { this.say(message(e), true); }
+  }
+  private faults: number[] = [];
+  private recovering = false;
+  /** Zmiana karty albo bufora w panelu sterownika zamyka strumień. Otwieramy go znowu; dopiero ciągłe błędy oddają dźwięk systemowi. */
+  private async recover(why: string): Promise<void> {
+    if (this.recovering || this.audioIssue) return;
+    this.recovering = true;
+    const now = performance.now();
+    this.faults = [...this.faults.filter((x) => now - x < 20000), now];
     try {
-      const i = await this.engine.open({ api, name, frames: o.frames, queue: o.queue, input: o.input, channels: o.inputs });
-      this.settings.output = { ...o, api, name };
-      this.audio = { rate: i.rate, ms: i.latencyMs };
-      this.saveSettings();
-    } catch (e) {
-      this.say(t('Could not open “{0}”: {1}. Using the system output.', name, message(e)), true);
-      if (api !== 'web') await this.setOutput('web', '');
-    }
+      if (this.faults.length > 3) {
+        this.faults = [];
+        this.say(t('Audio: {0}. Switching back to the system output.', message(why)), true);
+        await this.inTurn(() => this.useSystem(message(why)));
+        return;
+      }
+      await new Promise((ok) => setTimeout(ok, 400));
+      const { api, name } = this.settings.output;
+      if (api === 'web') return;
+      await this.setOutput(api, name);
+      if (!this.audioIssue) this.say(t('The sound card restarted and is connected again.'));
+    } finally { this.recovering = false; }
   }
   /** Wybór rodzaju wyjścia: szuka kart, jeśli trzeba, i od razu otwiera pierwszą pasującą. */
   async setSoundSystem(api: SoundApi): Promise<void> {
@@ -224,7 +266,7 @@ class App {
   async scanAudio(quiet = false): Promise<void> {
     try {
       // Skanowanie zwalnia sterownik, więc potem otwieramy go ponownie.
-      this.audioDevices = await this.engine.devices();
+      this.audioDevices = await this.inTurn(() => this.engine.devices());
       const o = this.settings.output;
       if (o.api !== 'web') await this.setOutput(o.api, o.name);
       if (quiet) return;

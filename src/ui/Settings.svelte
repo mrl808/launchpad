@@ -43,6 +43,11 @@
         {#each SYSTEMS as [id, name]}<option value={id}>{name}</option>{/each}
       </select></label>
       {#if o.api !== 'web'}<label class="field"><span>{t('Sound card')}</span><select value={o.name} disabled={busy} onchange={(e) => void app.setOutput(o.api, e.currentTarget.value)}>{#each known as d}<option value={d.name}>{d.name}</option>{/each}</select></label>{/if}
+      {#if app.audioIssue}
+        <div class="issue" role="alert"><p>{t('This sound card is not playing: {0}. You hear the system output.', app.audioIssue)}</p>
+        {#if o.api === 'asio'}<p>{t('Choose the right card in the driver\'s own program, then try again.')}</p>{/if}
+        <button disabled={busy} onclick={async () => { busy = true; await app.setOutput(o.api, o.name); busy = false; }}>{t('Try again')}</button></div>
+      {/if}
       {#if o.api !== 'web' && o.api !== 'device'}
         <label class="field"><span>{t('Buffer')}</span><select value={o.frames} onchange={(e) => tune({ frames: +e.currentTarget.value })}>{#each [32, 64, 128, 256, 512, 1024] as n}<option value={n}>{t('{0} samples', n)}</option>{/each}</select></label>
         <label class="field"><span>{t('Reserve')}</span><select value={o.queue} onchange={(e) => tune({ queue: +e.currentTarget.value })}>{#each [1, 2, 3, 4, 6] as n}<option value={n}>{t('{0} × buffer', n)}</option>{/each}</select></label>
@@ -62,7 +67,7 @@
       <button onclick={() => void app.reconnect()}>{t('Reconnect')}</button>
     </div>
     {#if app.padTest}
-      <p>{t('All lights should turn red, amber and green. Then press every button: it should turn green here and on the Launchpad.')}</p>
+      <p>{t('All lights should turn red, amber and green, then stay dim red. Press every button: it should turn green here and on the Launchpad.')}</p>
       <div class="test" aria-hidden="true">{#each Array(81) as _, i}<i class:round={i < 9 || i % 9 === 8} class:none={i === 8} class:hit={app.padTest.has(i)}></i>{/each}</div>
       <p role="status">{app.padTest.size === 80 ? t('Everything works.') : t('Buttons received: {0} of 80', app.padTest.size)}</p>
     {/if}
@@ -98,5 +103,6 @@
   .test { display: grid; grid-template-columns: repeat(9, 22px); gap: 4px; } .test i { height: 22px; border-radius: 4px; background: var(--raised); border: 1px solid var(--edge); } .test .round { border-radius: 50%; } .test .none { visibility: hidden; } .test .hit { background: var(--green); border-color: var(--green); }
   .about { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; } .about img { width: 44px; height: 44px; border-radius: 9px; } .about div { display: grid; gap: 2px; }
   a { color: inherit; }
+  .issue { border-left: 3px solid var(--red); padding: 2px 0 2px 12px; display: grid; gap: 8px; justify-items: start; } .issue p { margin: 0; }
   dialog { width: min(520px, 94vw); }
 </style>

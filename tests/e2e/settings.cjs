@@ -18,9 +18,10 @@ const OUT = process.argv[2];
       c.port1.onmessage = ({ data }) => {
         if (data.host || data.t === 'trig') window.__host.push(data);
         if (data.host === 'list') c.port1.postMessage({ t: 'devices', list: [...(window.__asio ? [{ api: 'asio', name: 'Focusrite USB ASIO', inputs: 2 }, { api: 'asio', name: 'ASIO4ALL v2', inputs: 0 }] : []), { api: 'wasapi', name: 'Realtek Speakers', inputs: 0 }] });
-        if (data.host === 'open') c.port1.postMessage({ t: 'opened', rate: 48000, frames: data.frames, latency: 256 });
+        if (data.host === 'open') setTimeout(() => c.port1.postMessage(window.__broken ? { t: 'error', message: 'zła karta' } : { t: 'opened', rate: 48000, frames: data.frames, latency: 256 }), 30);
         if (data.host === 'close') c.port1.postMessage({ t: 'closed' });
       };
+      window.__fault = () => c.port1.postMessage({ t: 'error', message: 'reset' }); window.__connects = (window.__connects ?? 0) + 1;
       window.postMessage('engine-port', '*', [c.port2]);
     } };
   });
@@ -44,6 +45,19 @@ const OUT = process.argv[2];
   await card.selectOption('ASIO4ALL v2'); await until(opened, 'asio|ASIO4ALL v2');
   await btn('Sprawdź dźwięk').click(); await until(() => pg.evaluate(() => window.__host.filter((x) => x.t === 'trig' && x.key.startsWith('test')).length), 3, 'trzy dźwięki testu');
   if (OUT) await pg.screenshot({ path: `${OUT}/sound.png` });
+  // zmiana w panelu sterownika przerywa dźwięk: program łączy się znowu i nie zmienia wyboru
+  const opens = () => pg.evaluate(() => window.__host.filter((x) => x.host === 'open').length);
+  let k = await opens(); await pg.evaluate(() => window.__fault()); await until(opens, k + 1, 'ponowne otwarcie'); await pg.getByText('znów jest połączona', { exact: false }).waitFor();
+  assert.equal(await sys.inputValue(), 'asio'); assert.equal(await card.inputValue(), 'ASIO4ALL v2'); assert.equal(await dlg.locator('.issue').count(), 0);
+  // karta nie działa wcale: druga próba w nowym procesie, potem dźwięk systemowy, ale wybór zostaje i da się ponowić
+  const c0 = await pg.evaluate(() => window.__connects); await pg.evaluate(() => { window.__broken = true; window.__fault(); }); await dlg.locator('.issue').waitFor(); assert((await dlg.locator('.issue').innerText()).includes('zła karta'));
+  assert.equal(await pg.evaluate(() => window.__connects), c0 + 1); assert.equal(await sys.inputValue(), 'asio'); if (OUT) await pg.screenshot({ path: `${OUT}/issue.png` });
+  await pg.evaluate(() => { window.__broken = false; }); await btn('Spróbuj ponownie').click(); await until(() => dlg.locator('.issue').count(), 0); assert.equal(await opened(), 'asio|ASIO4ALL v2');
+  // szybkie zmiany nie wchodzą sobie w drogę: wygrywa ostatnia
+  for (const n of ['64', '128', '512']) await dlg.getByLabel('Bufor').first().selectOption(n); await pg.waitForTimeout(500); assert.equal(await pg.evaluate(() => window.__host.filter((x) => x.host === 'open').at(-1).frames), 512); assert.equal(await dlg.locator('.issue').count(), 0);
+  // sterownik, który przerywa bez końca, w końcu ustępuje
+  for (let i = 0; i < 6 && !(await dlg.locator('.issue').count()); i++) { await pg.evaluate(() => window.__fault()); await pg.waitForTimeout(700); }
+  assert.equal(await dlg.locator('.issue').count(), 1, 'bez końca próbuje'); assert.equal(await sys.inputValue(), 'asio');
   await sys.selectOption('wasapi'); await until(opened, 'wasapi|Realtek Speakers');
   await dlg.getByLabel('Głośność główna').fill('0.3');
   // test Launchpada

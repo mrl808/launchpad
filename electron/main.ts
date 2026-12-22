@@ -9,15 +9,18 @@ const root = path.join(__dirname, '..', 'dist');
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
-ipcMain.on('engine-connect', (event) => {
-  const host = utilityProcess.fork(path.join(__dirname, 'engine-host.cjs'), [], { serviceName: 'Launchpad audio' });
+let audio: Electron.UtilityProcess | null = null;
+ipcMain.on('engine-connect', function connect(event) {
+  // sterownik ASIO może należeć tylko do jednego procesu, więc nowy czeka na koniec starego
+  if (audio) { audio.once('exit', () => { if (!event.sender.isDestroyed()) connect(event); }); audio.kill(); return; }
+  const host = audio = utilityProcess.fork(path.join(__dirname, 'engine-host.cjs'), [], { serviceName: 'Launchpad audio' });
   const { port1, port2 } = new MessageChannelMain();
   host.postMessage(null, [port1]);
   event.sender.postMessage('engine-port', null, [port2]);
   const stop = () => host.kill();
   event.sender.once('destroyed', stop);
   event.sender.once('did-start-navigation', stop);
-  host.once('exit', () => { if (!event.sender.isDestroyed()) event.sender.send('engine-died'); });
+  host.once('exit', () => { audio = null; if (!event.sender.isDestroyed()) event.sender.send('engine-died'); });
 });
 
 // Aktualizacje z wydań na GitHubie. Nic nie pobiera się bez kliknięcia „Pobierz i zainstaluj”.

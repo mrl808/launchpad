@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- ASIO: changing the card or buffer in the driver's own program no longer switches you to the system output
+- Your sound card choice is kept even when the card does not work for a moment, with the reason and a Try again button in the settings
+
 ## 0.9.2 (2026-12-22)
 
 - Saving to MP3, WAV and UniPack and analysing recordings no longer slow down the window

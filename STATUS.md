@@ -5,7 +5,7 @@ Opis funkcji i budowy kodu: `README.md`.
 
 ## Ustalenia z użytkownikiem
 
-- Sprzęt: „chyba” Launchpad Mini MK2 (diody czerwono-zielone), do potwierdzenia.
+- Sprzęt: Launchpad Mini z diodami czerwono-zielonymi, w systemie „Launchpad Mini” (potwierdzone 22.12.2026). W prawym górnym rogu nie ma przycisku.
 - System: Windows, dźwięk przez ASIO. Rozmowa po polsku.
 - Interfejs: domyślnie angielski, do wyboru polski, niemiecki, francuski i japoński. Kluczami tłumaczeń są teksty angielskie.
 - Najpierw wersja testowa 0.9.0 w Releases, 1.0.0 po teście na sprzęcie (repozytorium jest publiczne).
@@ -39,14 +39,12 @@ Opis funkcji i budowy kodu: `README.md`.
 1. **Wydanie 0.9.2** użytkownik zlecił 22.12.2026; sprawdź, czy jest w Releases. Kolejne tylko na jego prośbę:
    `npm version patch --no-git-tag-version`, scalenie do `master`, workflow `build.yml` z `publish=true` (uruchomienie z sesji działa).
    Wersja 1.0.0 dopiero po udanych testach z punktów 2 i 3.
-2. **Test na prawdziwym sprzęcie**. Użytkownik podłączył Launchpada 22.12.2026 i dostał listę kroków; wyników jeszcze nie ma:
-   - czy program uruchamia się na Windowsie i wykrywa Launchpada,
-   - czy przyciski i kolory zgadzają się z ekranem, w tym górny rząd i prawy przycisk G,
-   - czy miganie działa,
-   - co pokazuje *Ustawienia → Sprawdź Launchpada* (najszybszy test diod i przycisków),
-   - czy ASIO gra i przy jakim buforze nie trzeszczy,
-   - czy działa nagrywanie z wejścia ASIO, klawiatura MIDI i malowanie świateł z Launchpada,
-   - czy program znajduje i instaluje aktualizację (można już sprawdzić: 0.9.0 → 0.9.1).
+2. **Test na prawdziwym sprzęcie** (Windows, Launchpad Mini, 22.12.2026): program wykrywa urządzenie, diody zmieniają kolory, gra działa,
+   ASIO gra. Znaleziony błąd: zmiana karty w panelu sterownika ASIO przełączała na wyjście systemowe i zapisywała to jako wybór.
+   Poprawka jest na gałęzi (`recover` w `app.svelte.ts`), do sprawdzenia na sprzęcie. Zostało:
+   - czy przy ASIO nic nie trzeszczy i przy jakim buforze, nagrywanie z wejścia ASIO,
+   - klawiatura MIDI i malowanie świateł z Launchpada, miganie,
+   - czy program sam znajduje i instaluje aktualizację.
 3. **Test prawdziwej paczki UniPack**, najlepiej tej, której użytkownik chce używać. Format jest już sprawdzony z kodem UniPada (niżej),
    ale żadna prawdziwa paczka nie była jeszcze wczytana.
 

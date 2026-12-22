@@ -71,6 +71,14 @@ function open(api: string, name: string, frames: number, queue: number, input: n
   send({ t: 'opened', rate, frames: size, latency: size * queue + (rt.getStreamLatency() || size) });
 }
 
+/** Po zmianie w panelu sterownika RtAudio potrafi zamknąć strumień bez żadnego błędu i zostaje cisza. */
+setInterval(() => {
+  if (!rt || !engine) return;
+  let ok = false;
+  try { ok = rt.isStreamOpen() && rt.isStreamRunning(); } catch { /* sterownik zniknął */ }
+  if (!ok) { close(); send({ t: 'error', message: 'The audio driver stopped working' }); }
+}, 500).unref();
+
 function input(on: boolean): void {
   if (on) {
     if (!rt || !rec.channels) throw new Error('The recording input is not available');

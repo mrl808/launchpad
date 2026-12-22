@@ -110,6 +110,16 @@ export class EngineClient {
     if (this.port) await this.request({ host: 'close' }, 'closed').catch(() => {});
   }
 
+  /** Porzuca proces dźwięku; następne połączenie dostanie nowy (stary kończy `main.ts`). */
+  async restart(): Promise<void> {
+    const old = this.port;
+    if (!old) return;
+    this.port = null; this.send = null; this.pending = null;
+    old.onmessage = null; old.postMessage({ host: 'close' });
+    await new Promise((ok) => setTimeout(ok, 200));
+    old.close();
+  }
+
   private async outputs(): Promise<MediaDeviceInfo[]> {
     return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput' && d.label && d.deviceId !== 'default');
   }
@@ -134,8 +144,8 @@ export class EngineClient {
       const m = e.data;
       if (m.t === 'died') {
         this.port = null; this.send = null;
-        this.pending?.reject(new Error('The driver closed the audio process')); this.pending = null;
-        this.onNativeError('The audio driver stopped working');
+        if (this.pending) { this.pending.reject(new Error('The driver closed the audio process')); this.pending = null; }
+        else this.onNativeError('The audio driver stopped working');
       } else if (m.t === 'error') {
         if (this.pending) { this.pending.reject(new Error(m.message)); this.pending = null; } else this.onNativeError(m.message);
       } else if (this.pending && m.t === this.pending.want) { this.pending.resolve(m); this.pending = null; }
