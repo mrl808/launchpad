@@ -28,6 +28,8 @@ Opis funkcji i budowy kodu: `README.md`.
 - Wydanie testowe 0.9.0 (tylko Windows): https://github.com/mrl808/launchpad/releases/tag/v0.9.0
 - Linux (AppImage, `.deb`, `.pacman`) i Mac (arm64, x64): GitHub Actions buduje je i uruchamia (`tests/smoke.mjs`), Arch w kontenerze.
   Na Linuksie nie używamy `audify`: jego `rt_callback` zwalnia pamięć z błędnym rozmiarem i Electron kończy za to proces.
+  Program jest w `/opt/launchpad-studio`, bo izolacja Chromium nie działa ze spacją w ścieżce. Wersja arm64 powstaje na Macu z Intelem;
+  zadanie `mac-arm` uruchamia ją na Apple Silicon, o ile GitHub ma wolną maszynę.
 
 ## Do zrobienia
 

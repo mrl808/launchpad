@@ -89,40 +89,40 @@ jobs:
             release/*.pacman
             release/latest-linux.yml
           if-no-files-found: error
+  # Obie wersje powstają na Macu z Intelem, bo na maszyny z Apple Silicon GitHub każe czekać albo ich nie przydziela.
   mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: macos-15, arch: arm64 }
-          - { os: macos-15-intel, arch: x64 }
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
       # Bez płatnego konta Apple: podpis zastępczy, który wystarcza do uruchomienia po zgodzie użytkownika.
-      - run: npm run dist:mac
-      - name: Skopiuj z obrazu dysku i uruchom
+      - run: npm run dist:mac -- --x64
+      - name: "Intel: skopiuj z obrazu dysku i uruchom"
+        run: bash tests/mac-smoke.sh release/*-x64.dmg x86_64
+      - name: "Apple Silicon: zbuduj z biblioteką dźwięku dla tego procesora"
         run: |
-          hdiutil attach release/*.dmg -mountpoint "$RUNNER_TEMP/dmg" -nobrowse -quiet
-          cp -R "$RUNNER_TEMP/dmg/Launchpad Studio.app" "$RUNNER_TEMP/"
-          hdiutil detach "$RUNNER_TEMP/dmg" -quiet
-          app="$RUNNER_TEMP/Launchpad Studio.app"
-          codesign --verify --deep --strict "$app"
-          test "$(lipo -archs "$app/Contents/MacOS/Launchpad Studio")" = "${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}"
-          node tests/smoke.mjs "$app/Contents/MacOS/Launchpad Studio"
-      # latest-mac.yml służy programowi tylko do sprawdzenia numeru, więc wystarczy jeden dla obu procesorów.
-      - if: matrix.arch == 'x64'
-        run: rm -f release/latest-mac.yml
+          (cd node_modules/audify && rm -rf build && npx prebuild-install -r napi --platform darwin --arch arm64)
+          npm run dist:mac -- --arm64
+          bash tests/mac-smoke.sh release/*-arm64.dmg arm64 --no-run
       - uses: actions/upload-artifact@v4
         with:
-          name: Launchpad-Studio-Mac-${{ matrix.arch }}
+          name: Launchpad-Studio-Mac
           path: |
             release/*.dmg
             release/latest-mac.yml
           if-no-files-found: error
+  # Nie wstrzymuje wydania, gdy zabraknie maszyny; wynik trzeba sprawdzić samemu.
+  mac-arm:
+    needs: mac
+    runs-on: macos-15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: Launchpad-Studio-Mac, path: release }
+      - run: bash tests/mac-smoke.sh release/*-arm64.dmg arm64
   release:
     if: inputs.publish && github.ref == 'refs/heads/master'
     needs: [windows, linux, mac]

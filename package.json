@@ -20,7 +20,7 @@
     "preversion": "npm test && npm run check",
     "version": "node tools/changelog.mjs && git add CHANGELOG.md",
     "dist": "npm run build:electron && electron-builder --win --publish never",
-    "dist:linux": "npm run build:electron && electron-builder --linux --publish never",
+    "dist:linux": "npm run build:electron && electron-builder --linux --publish never -c.productName=launchpad-studio",
     "dist:mac": "npm run build:electron && electron-builder --mac --publish never"
   },
   "build": {
@@ -73,6 +73,11 @@
         "!**/node_modules/audify/**"
       ],
       "category": "AudioVideo",
+      "desktop": {
+        "entry": {
+          "Name": "Launchpad Studio"
+        }
+      },
       "synopsis": "Play, loop and learn songs on a Launchpad",
       "maintainer": "Binary Drift Interactive",
       "target": [
