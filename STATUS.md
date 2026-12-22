@@ -1,6 +1,6 @@
 # Status projektu (22.12.2026)
 
-Gałąź robocza: `claude/ecstatic-gates-vg0nyz`. Nie jest scalona z `master` i nie ma pull requesta.
+Całość jest na `master` (scalona z gałęzi `claude/ecstatic-gates-vg0nyz`).
 Opis funkcji i budowy kodu: `README.md`.
 
 ## Ustalenia z użytkownikiem
@@ -31,7 +31,6 @@ Opis funkcji i budowy kodu: `README.md`.
    - czy ASIO gra i przy jakim buforze nie trzeszczy.
 3. **Test prawdziwych paczek UniPack.** Dokumentacja unipad.io była zablokowana, format odtworzono z wyników wyszukiwania i wiedzy ogólnej.
    Do sprawdzenia: znaczenie `loop`, numeracja `mc`, kolejność `x`/`y`.
-4. Decyzja o scaleniu z `master`.
 
 ## Znane ograniczenia
 
