@@ -87,6 +87,8 @@ class App {
   private lastSend = 0;
   private cycle = new Map<string, number>();
   private wrong = new Map<number, number>();
+  /** pad świeci co najmniej chwilę, nawet gdy dźwięk trwa kilkadziesiąt ms */
+  private glow = new Map<string, number>();
   /** krótkie zgaszenie po trafieniu, żeby było widać powtórzoną nutę */
   private blank = new Map<string, number>();
   private down = new Map<string, number>();
@@ -410,6 +412,7 @@ class App {
     const [, r, c] = parseKey(key);
     this.later(at, () => {
       const now = this.engine.now();
+      if (this.project.pads[key]) this.glow.set(key, now + 0.14);
       if (anims?.length) this.leds.play(key, $state.snapshot(anims[n % anims.length]), now);
       else if (this.settings.effect !== 'none' && this.project.pads[key] && !this.practicing) this.leds.effect(padCell(r, c), rgb(this.project.pads[key].color), now, this.settings.effect);
     });
@@ -442,7 +445,7 @@ class App {
     this.seqOn = false; this.running = false; this.recState = 'off'; this.metronome = false;
     if (this.take) this.stopTake();
     this.engine.post({ t: 'panic' });
-    this.playingKeys.clear(); this.leds.clear(); this.pendingLit = []; this.cycle.clear(); this.down.clear();
+    this.playingKeys.clear(); this.leds.clear(); this.glow.clear(); this.pendingLit = []; this.cycle.clear(); this.down.clear();
     clearTimeout(this.wormTimer);
     if (this.fx.stutter) this.setFx({ stutter: 0 });
   }
@@ -819,6 +822,11 @@ class App {
         }
         for (const [c, t] of this.wrong) if (t > now) f[c] = R; else this.wrong.delete(c);
       } else {
+        for (const [k, t] of this.glow) {
+          if (t <= now) { this.glow.delete(k); continue; }
+          const [pg, r, c] = parseKey(k);
+          if (pg === this.page && !p.leds[k]?.length) f[padCell(r, c)] = G;
+        }
         for (const [k, t] of this.playingKeys) {
           if (!k.startsWith('pad:')) continue;
           const [pg, r, c] = parseKey(k.slice(4));
