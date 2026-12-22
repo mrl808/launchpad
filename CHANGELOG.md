@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.9.1 (2026-12-22)
 
 - Linux: AppImage, Ubuntu/Debian and Arch packages
 - Mac: separate downloads for Apple Silicon and Intel
+- The Apple Silicon version was built and checked, but has not been started on a real Mac yet
+- The Mac blocks the program the first time: open System Settings, Privacy & Security, and choose Open Anyway
 - Sound card choice that fits each system
 
 ## 0.9.0 (2026-12-22)

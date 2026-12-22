@@ -1,6 +1,6 @@
 # Status projektu (22.12.2026)
 
-Na `master` jest wersja 0.9.0 z pięcioma językami, nowym interfejsem i nowymi funkcjami (niżej: „Studio”).
+Na `master` jest wersja 0.9.1 z pięcioma językami, nowym interfejsem i nowymi funkcjami (niżej: „Studio”).
 Opis funkcji i budowy kodu: `README.md`.
 
 ## Ustalenia z użytkownikiem
@@ -33,9 +33,9 @@ Opis funkcji i budowy kodu: `README.md`.
 
 ## Do zrobienia
 
-1. **Wydanie 0.9.1 z Linuksem i Makiem**: opis jest w `CHANGELOG.md` pod `Unreleased`. `npm version patch --no-git-tag-version`, scalenie do `master`,
-   potem Actions → „Programy (Windows, Linux, Mac)” → Run workflow z publikacją. Tylko, gdy użytkownik o to poprosi.
-   Bezpośrednie tworzenie wydań z sesji w chmurze zwraca 403, ale uruchomienie workflow działa.
+1. **Wydanie 0.9.1** (Windows, Linux, Mac) użytkownik zlecił 22.12.2026; sprawdź, czy jest w Releases. Kolejne tylko na jego prośbę:
+   `npm version patch --no-git-tag-version`, scalenie do `master`, workflow `build.yml` z `publish=true` (uruchomienie z sesji działa).
+   Wersja na Apple Silicon nie była jeszcze uruchomiona: GitHub nie przydzielał maszyn do zadania `mac-arm`.
    Wersja 1.0.0 dopiero po udanych testach z punktów 2 i 3.
 2. **Test na prawdziwym sprzęcie**, najlepiej przed wydaniem:
    - czy program uruchamia się na Windowsie i wykrywa Launchpada,
