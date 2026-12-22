@@ -1,12 +1,12 @@
 import { unzip, zip, strToU8, strFromU8, type AsyncZippable } from 'fflate';
-import { newProject, uid, type Project } from './types';
+import { newProject, uid, upgrade, type Level, type Project } from './types';
 import { t } from './i18n.svelte';
 import { midiProject } from './midi';
 import { decodeText, readUnipack, type Imported } from './unipack';
 
 const MAX = 600 * 1024 * 1024;
-export async function importSong(name: string, data: Uint8Array): Promise<Imported> {
-  if (/\.midi?$/i.test(name)) return { project: midiProject(data, name), files: new Map(), warnings: [] };
+export async function importSong(name: string, data: Uint8Array, level: Level = 'hard'): Promise<Imported> {
+  if (/\.midi?$/i.test(name)) return { project: midiProject(data, name, level), files: new Map(), warnings: [] };
   let total = 0;
   const entries = await new Promise<Record<string, Uint8Array>>((ok, no) =>
     unzip(data, { filter: (f) => { total += f.originalSize; if (total > MAX) throw new Error('The archive is too large'); return true; } }, (e, r) => (e ? no(new Error('This archive cannot be opened')) : ok(r))));
@@ -36,7 +36,7 @@ function readLpad(entries: Record<string, Uint8Array>): Imported {
   const j = JSON.parse(strFromU8(entries['project.json']));
   if (j.format !== 'launchpad-studio' || typeof j.project !== 'object') throw new Error('Unknown project format');
   if (j.version > 1) throw new Error('The project was saved in a newer version of the program');
-  const project: Project = newProject({ ...j.project, id: uid(), source: 'own' });
+  const project: Project = upgrade(newProject({ ...j.project, id: uid(), source: 'own' }));
   const files = new Map<string, Uint8Array>();
   for (const [id, path] of Object.entries(j.files as Record<string, string>)) if (entries[path]) files.set(id, entries[path]);
   return { project, files, warnings: files.size < Object.keys(j.files).length ? [t('Some samples are missing')] : [] };
@@ -56,7 +56,7 @@ export function exportLpad(project: Project, samples: Map<string, Uint8Array>): 
 }
 
 /** WAV 16-bit stereo. */
-export function wav(l: Float32Array[], r: Float32Array[], rate: number): Blob {
+export function wav(l: Float32Array[], r: Float32Array[], rate: number): Uint8Array<ArrayBuffer> {
   const n = l.reduce((s, x) => s + x.length, 0);
   const v = new DataView(new ArrayBuffer(44 + n * 4));
   const str = (o: number, s: string) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
@@ -65,5 +65,5 @@ export function wav(l: Float32Array[], r: Float32Array[], rate: number): Blob {
   let o = 44;
   const q = (x: number) => { v.setInt16(o, Math.max(-1, Math.min(1, x)) * 32767, true); o += 2; };
   l.forEach((part, k) => { for (let i = 0; i < part.length; i++) { q(part[i]); q(r[k][i]); } });
-  return new Blob([v], { type: 'audio/wav' });
+  return new Uint8Array(v.buffer);
 }

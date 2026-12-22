@@ -9,7 +9,8 @@ export const parseKey = (k: PadKey) => k.split('-').map(Number) as [number, numb
 export const cell = (row: number, col: number) => row * 9 + col;
 export const padCell = (r: number, c: number) => cell(r + 1, c);
 
-export type PadSound = { kind: 'sample'; id: string; loop?: number; wormhole?: number } | { kind: 'synth'; inst: Instrument; note: number };
+/** `bpm`: własne tempo nagrania; gdy jest podane, sampel dopasowuje się do tempa projektu bez zmiany wysokości. */
+export type PadSound = { kind: 'sample'; id: string; loop?: number; wormhole?: number; bpm?: number } | { kind: 'synth'; inst: Instrument; note: number };
 export type PadMode = 'oneshot' | 'loop' | 'hold';
 export interface Pad {
   name: string; color: string; sounds: PadSound[]; mode: PadMode;
@@ -28,10 +29,12 @@ export interface BackingNote { t: number; dur: number; inst: Instrument | 'drum'
 /** Krok z `page` zmienia stronę zamiast światła. */
 export interface LedStep { t: number; cell: number; color: string | null; page?: number }
 export interface LedAnim { loop: number; length: number; steps: LedStep[] }
-export interface LoopEvent { b: number; on: boolean; key?: PadKey; note?: number; inst?: Instrument }
+export interface LoopEvent { b: number; on: boolean; key?: PadKey; note?: number; inst?: Instrument; vel?: number }
 export interface Loop { id: string; name: string; beats: number; events: LoopEvent[]; mute: boolean }
 export interface SeqTrack { name: string; sound: PadSound; volume: number; channel: number }
-export interface Sequencer { tracks: SeqTrack[]; patterns: boolean[][][]; steps: number; swing: number }
+/** Wzór to głośności kroków (0 = cisza). `order`: wzory grane kolejno w utworze. */
+export interface Sequencer { tracks: SeqTrack[]; patterns: number[][][]; steps: number; swing: number; order: number[] }
+export const LEVELS = [1, 0.6, 0.3];
 export interface Channel { name: string; volume: number; mute: boolean; delay: number; reverb: number }
 export interface MidiTrack { id: number; name: string; inst: Instrument | 'drum'; notes: { t: number; dur: number; note: number; vel: number }[] }
 
@@ -43,19 +46,30 @@ export interface Project {
   leds: Record<PadKey, LedAnim[]>;
   loops: Loop[]; seq: Sequencer; channels: Channel[];
   samples: Record<string, string>;
-  midi?: { tracks: MidiTrack[]; play: number };
+  midi?: { tracks: MidiTrack[]; play: number; level?: Level };
+  /** Utwór pocięty automatycznie z nagrania `id`; pierwsza miara zaczyna się w `offset` sekund. */
+  auto?: { id: string; level: Level; bpm: number; offset: number };
 }
+export type Level = 'easy' | 'medium' | 'hard';
 export const uid = () => crypto.randomUUID().slice(0, 13).replace('-', '');
 
 const DRUMS: [string, string][] = [['Kick', 'kick'], ['Snare', 'snare'], ['Clap', 'clap'], ['Hi-hat', 'hat'], ['Open hat', 'openhat'], ['Tom', 'tom'], ['Rim', 'rim'], ['Shaker', 'shaker']];
-export const emptyPattern = () => Array.from({ length: 8 }, () => Array<boolean>(32).fill(false));
+export const emptyPattern = () => Array.from({ length: 8 }, () => Array<number>(32).fill(0));
 export function newProject(p: Partial<Project> = {}): Project {
   return {
     id: uid(), title: 'New project', author: '', source: 'own', bpm: 120, pages: 8, updated: Date.now(),
     pads: {}, song: [], backing: [], leds: {}, loops: [],
-    seq: { tracks: DRUMS.map(([name, id]) => ({ name, sound: { kind: 'sample', id: 'kit:' + id }, volume: 0.8, channel: 6 })), patterns: Array.from({ length: 4 }, emptyPattern), steps: 16, swing: 0 },
+    seq: { tracks: DRUMS.map(([name, id]) => ({ name, sound: { kind: 'sample', id: 'kit:' + id }, volume: 0.8, channel: 6 })), patterns: Array.from({ length: 4 }, emptyPattern), steps: 16, swing: 0, order: [] },
     channels: Array.from({ length: 8 }, (_, i) => ({ name: ['Channel 1', 'Channel 2', 'Channel 3', 'Channel 4', 'Channel 5', 'Backing', 'Sequencer', 'Keys'][i], volume: 0.85, mute: false, delay: 0, reverb: i === 7 ? 0.15 : 0 })),
     samples: {}, ...p,
   };
 }
-export const songLength = (p: Project) => Math.max(0, p.song.at(-1)?.t ?? 0, ...p.backing.slice(-50).map((n) => n.t + n.dur));
+/** Długość jednego przebiegu wzoru w sekundach. */
+export const patternTime = (p: Project) => (p.seq.steps * 15) / p.bpm;
+export const songLength = (p: Project) => Math.max(0, p.song.at(-1)?.t ?? 0, p.seq.order.length * patternTime(p), ...p.backing.slice(-50).map((n) => n.t + n.dur));
+/** Projekty ze starszych wersji miały kroki tak/nie i nie miały kolejności wzorów. */
+export function upgrade(p: Project): Project {
+  p.seq.order ??= [];
+  p.seq.patterns = p.seq.patterns.map((t) => t.map((r) => r.map(Number)));
+  return p;
+}

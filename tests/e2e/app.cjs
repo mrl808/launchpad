@@ -29,7 +29,7 @@ function wav(f) { const n = 9600, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 
   await midi(0xb0, 111, 127); await midi(0xb0, 111, 0); await pg.waitForTimeout(300); await pg.screenshot({ path: S + '/mixer.png' });
   await midi(0xb0, 107, 127); await midi(0xb0, 107, 0); await midi(0xb0, 108, 127); await midi(0xb0, 108, 0);
   // pętla: 1 takt
-  await pg.getByRole('button', { name: 'Pętle i efekty' }).click(); await pg.getByLabel('Długość pętli').selectOption('1');
+  await pg.getByRole('button', { name: 'Pętle, efekty' }).click(); await pg.getByLabel('Długość pętli').selectOption('1');
   await midi(0xb0, 105, 127); await midi(0xb0, 105, 0);
   for (let i = 0; i < 3; i++) { await midi(0x90, 112, 127); await pg.waitForTimeout(100); await midi(0x90, 112, 0); await pg.waitForTimeout(380); }
   await pg.waitForTimeout(900);
@@ -64,7 +64,7 @@ function wav(f) { const n = 9600, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 
   await pg.waitForTimeout(900); await pg.reload(); await pg.waitForTimeout(1200);
   assert.equal(await pg.getByLabel('Tytuł').inputValue(), 'Test Pack'); await midi(0x90, 35, 127); await pg.waitForTimeout(60);
   // wav i eksport
-  let dl = pg.waitForEvent('download'); await pg.getByRole('button', { name: 'Zapisz do pliku' }).click(); console.log((await dl).suggestedFilename());
+  let dl = pg.waitForEvent('download'); await pg.getByRole('button', { name: 'Zapisz do pliku' }).click(); await pg.getByRole('button', { name: /Projekt \(/ }).click(); console.log((await dl).suggestedFilename());
   await pg.getByRole('button', { name: 'Nagraj do WAV' }).click(); await midi(0x90, 0, 127); await pg.waitForTimeout(700);
   dl = pg.waitForEvent('download'); await pg.getByRole('button', { name: /Zapisz WAV/ }).click(); const w = require('fs').readFileSync(await (await dl).path()); let mx = 0; for (let i = 44; i < w.length; i += 2) mx = Math.max(mx, Math.abs(w.readInt16LE(i))); console.log('wav', w.length, 'peak', mx); assert(mx > 3000);
   // kolejka

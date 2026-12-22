@@ -63,11 +63,11 @@ function demo(): Project {
   ['A5 E5 C5 A4', 'A4 C5 E5 A5'].forEach((ns, i) => put(6, 4 + i, { name: i ? 'Chord ↑' : 'Chord ↓', color: '#c040ff', sounds: ns.split(' ').map((n) => ({ kind: 'synth', inst: 'epiano', note: pitch(n) })), channel: 0 }));
   p.channels = p.channels.map((c, i) => ({ ...c, name: ['Melody', 'Chords', 'Bass', 'Drums'][i] ?? c.name, delay: i === 0 ? 0.35 : c.delay, reverb: i < 2 ? 0.3 : c.reverb }));
   const pat = emptyPattern();
-  const on = (r: number, s: string) => [...s].forEach((x, i) => { pat[r][i] = pat[r][i + 16] = x === 'x'; });
+  const on = (r: number, s: string) => [...s].forEach((x, i) => { pat[r][i] = pat[r][i + 16] = Number(x === 'x'); });
   on(0, 'x...x...x...x...'); on(2, '....x.......x...'); on(3, 'x.x.x.x.x.x.x.xx'); on(4, '..x...x...x...x.');
   p.seq.patterns[0] = pat;
   const p2 = emptyPattern();
-  [[0, 'x.....x...x.....'], [1, '....x.......x..x'], [3, 'xxxxxxxxxxxxxxxx'], [6, '..x..x....x..x..']].forEach(([r, s]) => [...(s as string)].forEach((x, i) => { p2[r as number][i] = p2[r as number][i + 16] = x === 'x'; }));
+  [[0, 'x.....x...x.....'], [1, '....x.......x..x'], [3, 'xxxxxxxxxxxxxxxx'], [6, '..x..x....x..x..']].forEach(([r, s]) => [...(s as string)].forEach((x, i) => { p2[r as number][i] = p2[r as number][i + 16] = Number(x === 'x'); }));
   p.seq.patterns[1] = p2;
 
   // gotowy przebieg utworu, 16 taktów

@@ -1,9 +1,10 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { t, tn } from '../core/i18n.svelte';
+  import { message, t, tn } from '../core/i18n.svelte';
   import { app } from '../core/app.svelte';
   import { INSTRUMENTS } from '../engine/protocol';
   import { KIT, KIT_NAMES } from '../engine/drums';
+  import { envelope, findHits, findTempo } from '../core/analyze';
   import { noteName } from '../core/midi';
   import { newPad, parseKey, type Pad, type PadMode, type PadSound } from '../core/types';
   import Slider from './Slider.svelte';
@@ -11,7 +12,9 @@
   import { INST_NAMES } from './names';
   let file = $state<HTMLInputElement>()!;
   let mic = $state<MediaRecorder | null>(null);
+  let line = $state(false);
   let clip = $state.raw<Pad | null>(null);
+  let lineKey = '';
   const key = $derived(app.selected);
   const pad = $derived(key ? app.project.pads[key] : undefined);
   const snd = $derived(pad?.sounds[0]);
@@ -24,9 +27,34 @@
     const s: PadSound = k === 'kit' ? { kind: 'sample', id: v } : { kind: 'synth', inst: id as (typeof INSTRUMENTS)[number], note: old };
     set({ sounds: [s], start: 0, end: 1, mode: k === 'kit' ? 'oneshot' : 'hold', name: k === 'kit' ? KIT_NAMES[id as (typeof KIT)[number]] : noteName(old) });
   }
+  function slice(n: number): void {
+    if (!wave || !pad || !key) return;
+    const { start, end } = pad, long = wave.l.length / wave.rate;
+    let at = Array.from({ length: n }, (_, i) => start + ((end - start) * i) / n);
+    if (!n) {
+      at = findHits(envelope(wave.l, wave.r, wave.rate)).map((s) => s / long).filter((x) => x > start + 0.03 / long && x < end - 0.03 / long);
+      // pierwszy kawałek zaczyna się tam, gdzie zaznaczenie
+      if (!at.length || at[0] - start > 0.08 / long) at.unshift(start);
+    }
+    app.slicePad(key, at, end);
+  }
+  /** Krótka pętla ma zwykle 2, 4, 8… uderzeń; dłuższe nagranie trzeba zmierzyć. */
+  function guess(): number {
+    const long = wave!.l.length / wave!.rate;
+    if (long > 20) return findTempo(envelope(wave!.l, wave!.r, wave!.rate)).bpm;
+    let bpm = 60 / long;
+    while (bpm < 80) bpm *= 2;
+    return Math.min(300, Math.round(bpm * 10) / 10);
+  }
   async function record(): Promise<void> {
     if (mic) { mic.stop(); return; }
-    const target = key!;
+    const target = key!, o = app.settings.output;
+    if (o.api !== 'web' && o.input >= 0) {
+      // wejście karty: ten sam sterownik ASIO, który odtwarza dźwięk
+      if (line) { line = false; await app.finishInput(lineKey, t('Recording')); return; }
+      try { await app.engine.startInput(); line = true; lineKey = target; } catch (e) { app.say(message(e), true); }
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       const m = new MediaRecorder(stream), parts: Blob[] = [];
@@ -47,7 +75,7 @@
   <div class="row top"><h2 class="grow cut">{(pad && tn(pad.name)) || t('Pad')}</h2><span class="muted">{where}</span></div>
   <div class="row two">
     <button onclick={() => file.click()}><Icon name="load" />{t('Load file')}</button>
-    <button class="rec" class:on={mic} onclick={record}><Icon name={mic ? 'stop' : 'mic'} />{mic ? t('Finish') : t('Microphone')}</button>
+    <button class="rec" class:on={mic || line} onclick={record}><Icon name={mic || line ? 'stop' : 'mic'} />{mic || line ? t('Finish') : app.settings.output.api !== 'web' && app.settings.output.input >= 0 ? t('Record input') : t('Microphone')}</button>
     <input bind:this={file} type="file" hidden multiple accept="audio/*" onchange={(e) => { void app.dropFiles(key, [...(e.currentTarget.files ?? [])]); e.currentTarget.value = ''; }} />
   </div>
   <label class="field"><span>{t('Sound')}</span>
@@ -62,6 +90,13 @@
       <Slider label={t('Note')} value={snd.note} min={24} max={96} step={1} show={tn(noteName(snd.note))} oninput={(v, f) => set({ sounds: [{ ...snd, note: v }], name: noteName(v) }, f)} />
     {:else if wave}
       <Wave data={wave.l} start={pad.start} end={pad.end} onchange={(start, end, f) => set({ start, end }, f)} />
+      {const smp = $derived(snd as PadSound & { kind: 'sample' })}
+      <div class="row"><span>{t('Cut onto pads')}</span>{#each [4, 8, 16] as n}<button class="cutter" title={t('Cut into {0} equal parts', n)} aria-label={t('Cut into {0} equal parts', n)} onclick={() => slice(n)}>{n}</button>{/each}<button title={t('Cut where the sound hits')} onclick={() => slice(0)}>{t('By hits')}</button></div>
+      <p class="muted small">{t('Fills this pad and the next ones in reading order.')}</p>
+      {#if !smp.id.startsWith('kit:')}
+        <label class="row"><input type="checkbox" role="switch" checked={!!smp.bpm} onchange={(e) => set({ sounds: [{ ...smp, bpm: e.currentTarget.checked ? guess() : undefined }, ...pad.sounds.slice(1)] })} /> {t('Match the project tempo')}</label>
+        {#if smp.bpm}<label class="field"><span>{t('Sample tempo')}</span><input type="number" min="30" max="300" step="0.1" value={smp.bpm} onchange={(e) => { const v = e.currentTarget.valueAsNumber; if (v >= 30 && v <= 300) set({ sounds: [{ ...smp, bpm: v }, ...pad.sounds.slice(1)] }); }} /></label>{/if}
+      {/if}
     {/if}
     <label class="field"><span>{t('Name')}</span><input type="text" value={tn(pad.name)} onchange={(e) => set({ name: e.currentTarget.value })} /></label>
     <div class="field"><span>{t('Color')}</span><input type="color" aria-label={t('Pad color')} value={pad.color} onchange={(e) => set({ color: e.currentTarget.value })} /></div>
@@ -89,6 +124,8 @@
 <style>
   hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
   .two > button { flex: 1 1 auto; }
+  .cutter { min-width: 38px; padding: 0 8px; }
+  .small { font-size: 12px; margin-top: -6px; }
   .top { flex-wrap: nowrap; align-items: baseline; }
   .top span { font-size: 12px; }
 </style>

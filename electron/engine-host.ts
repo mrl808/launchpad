@@ -10,18 +10,22 @@ let port: MessagePortMain | null = null;
 let rt: any = null;
 let engine: Engine | null = null;
 let generation = 0;
+/** nagranie z wejścia: kawałki przeplecione, `on` tylko w trakcie nagrywania */
+const rec = { on: false, channels: 0, rate: 48000, parts: [] as Float32Array[], frames: 0 };
+const REC_MAX = 600; // s
 const send = (m: object) => port?.postMessage(m);
 
 function close(): void {
   generation++;
   engine = null;
+  rec.on = false; rec.channels = 0; rec.parts = []; rec.frames = 0;
   if (!rt) return;
   try { if (rt.isStreamRunning()) rt.stop(); } catch { /* sterownik mógł już zniknąć */ }
   try { if (rt.isStreamOpen()) rt.closeStream(); } catch { /* jw. */ }
   rt = null;
 }
 
-function open(api: string, name: string, frames: number, queue: number): void {
+function open(api: string, name: string, frames: number, queue: number, input: number, inChannels: number): void {
   close();
   const mine = ++generation;
   rt = new RtAudio(API[api]);
@@ -29,10 +33,18 @@ function open(api: string, name: string, frames: number, queue: number): void {
   if (!dev) throw new Error(`Device not found: ${name}`);
   const rate = dev.preferredSampleRate || (dev.sampleRates.includes(48000) ? 48000 : dev.sampleRates[0]) || 48000;
   const channels = Math.min(2, dev.outputChannels);
+  // wejście otwieramy tylko na życzenie i tylko, gdy karta je ma
+  const ins = input >= 0 && input + inChannels <= dev.inputChannels ? inChannels : 0;
   let queued = 0;
   let pump = () => {};
   const size: number = rt.openStream(
-    { deviceId: dev.id, nChannels: channels, firstChannel: 0 }, null, FLOAT32, rate, frames, 'Launchpad Studio', null,
+    { deviceId: dev.id, nChannels: channels, firstChannel: 0 }, ins ? { deviceId: dev.id, nChannels: ins, firstChannel: input } : null, FLOAT32, rate, frames, 'Launchpad Studio',
+    ins ? (b: Buffer) => {
+      if (mine !== generation || !rec.on || rec.frames > REC_MAX * rate) return;
+      const x = new Float32Array(b.byteLength / 4);
+      new Uint8Array(x.buffer).set(b);
+      rec.parts.push(x); rec.frames += x.length / ins;
+    } : null,
     () => { if (mine === generation) { queued--; pump(); } },
     0x2,
     (type: number, message: string) => { if (type > 1 && mine === generation) send({ t: 'error', message }); },
@@ -51,17 +63,33 @@ function open(api: string, name: string, frames: number, queue: number): void {
       queued++;
     }
   };
+  rec.channels = ins; rec.rate = rate;
   pump();
   rt.start();
   send({ t: 'opened', rate, frames: size, latency: size * queue + (rt.getStreamLatency() || size) });
 }
 
-function list(): { api: string; name: string }[] {
-  const out: { api: string; name: string }[] = [];
+function input(on: boolean): void {
+  if (on) {
+    if (!rt || !rec.channels) throw new Error('The recording input is not available');
+    rec.parts = []; rec.frames = 0; rec.on = true;
+    send({ t: 'input-on' });
+    return;
+  }
+  rec.on = false;
+  const n = rec.frames, l = new Float32Array(n), r = rec.channels === 2 ? new Float32Array(n) : null;
+  let o = 0;
+  for (const x of rec.parts) for (let i = 0; i < x.length; i += rec.channels) { l[o] = x[i]; if (r) r[o] = x[i + 1]; o++; }
+  rec.parts = []; rec.frames = 0;
+  send({ t: 'input', l, r, rate: rec.rate });
+}
+
+function list(): { api: string; name: string; inputs: number }[] {
+  const out: { api: string; name: string; inputs: number }[] = [];
   for (const api of process.platform === 'win32' ? ['asio', 'wasapi'] : ['alsa']) {
     try {
       const r = new RtAudio(API[api]);
-      for (const d of r.getDevices()) if (d.outputChannels > 0) out.push({ api, name: d.name });
+      for (const d of r.getDevices()) if (d.outputChannels > 0) out.push({ api, name: d.name, inputs: d.inputChannels || 0 });
     } catch (e) { console.error(api, e); }
   }
   return out;
@@ -72,7 +100,8 @@ process.parentPort.on('message', (e) => {
   port.on('message', ({ data }) => {
     try {
       if (data.host === 'list') { if (rt) close(); send({ t: 'devices', list: list() }); }
-      else if (data.host === 'open') open(data.api, data.name, data.frames, data.queue);
+      else if (data.host === 'open') open(data.api, data.name, data.frames, data.queue, data.input ?? -1, data.channels ?? 1);
+      else if (data.host === 'input') input(data.on);
       else if (data.host === 'close') { close(); send({ t: 'closed' }); }
       else engine?.post(data);
     } catch (err) {

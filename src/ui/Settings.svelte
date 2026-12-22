@@ -7,7 +7,9 @@
   const known = $derived(o.api === 'web' || app.audioDevices.some((d) => d.api === o.api && d.name === o.name) ? app.audioDevices : [{ api: o.api, name: o.name }, ...app.audioDevices]);
   const NAMES = { asio: 'ASIO', wasapi: 'Windows (WASAPI)', web: '' };
   function pick(v: string): void { const [api, ...n] = v.split('|'); void app.setOutput(api as 'web' | 'asio' | 'wasapi', n.join('|')); }
-  function tune(p: { frames?: number; queue?: number }): void { Object.assign(app.settings.output, p); app.saveSettings(); void app.setOutput(o.api, o.name); }
+  /** wejścia ma to samo urządzenie, przez które gra dźwięk */
+  const inputs = $derived(app.audioDevices.find((d) => d.api === o.api && d.name === o.name)?.inputs ?? (o.input >= 0 ? o.input + o.inputs : 0));
+  function tune(p: { frames?: number; queue?: number; input?: number; inputs?: number }): void { Object.assign(app.settings.output, p); app.saveSettings(); void app.setOutput(o.api, o.name); }
   /** Sterują nimi położenia klawiszy, więc podpisy zależą od typowego układu dla języka. */
   const ROWS = { en: ['1–8', 'Q–I', 'A–K', 'Z–,'], pl: ['1–8', 'Q–I', 'A–K', 'Z–,'], ja: ['1–8', 'Q–I', 'A–K', 'Z–,'], de: ['1–8', 'Q–I', 'A–K', 'Y–,'], fr: ['1–8', 'A–I', 'Q–K', 'W–;'] };
   const keys = $derived<[string[], string][]>([
@@ -29,6 +31,9 @@
       {#if o.api !== 'web'}
         <label class="field"><span>{t('Buffer')}</span><select value={o.frames} onchange={(e) => tune({ frames: +e.currentTarget.value })}>{#each [32, 64, 128, 256, 512, 1024] as n}<option value={n}>{t('{0} samples', n)}</option>{/each}</select></label>
         <label class="field"><span>{t('Reserve')}</span><select value={o.queue} onchange={(e) => tune({ queue: +e.currentTarget.value })}>{#each [1, 2, 3, 4, 6] as n}<option value={n}>{t('{0} × buffer', n)}</option>{/each}</select></label>
+        {#if inputs}<label class="field"><span>{t('Record from')}</span><select value="{o.input}|{o.inputs}" onchange={(e) => { const [input, n] = e.currentTarget.value.split('|').map(Number); tune({ input, inputs: n }); }}>
+          <option value="-1|1">{t('System microphone')}</option>{#each Array(Math.min(32, inputs)) as _, i}<option value="{i}|1">{t('Input {0}', i + 1)}</option>{/each}{#each Array(Math.min(16, inputs >> 1)) as _, i}<option value="{i * 2}|2">{t('Inputs {0} (stereo)', `${i * 2 + 1}–${i * 2 + 2}`)}</option>{/each}
+        </select></label>{/if}
         <p class="muted">{t('If you hear crackling, increase the buffer or reserve. Smaller values respond faster.')}</p>
       {/if}
     {:else}<p class="muted">{t('The browser uses the system output. ASIO works only in the Windows app.')}</p>{/if}
@@ -36,10 +41,23 @@
     <h3 class="divided">Launchpad</h3>
     <p>{t(app.midiStatus)}</p>
     <label class="field"><span>{t('Lights')}</span><select bind:value={app.settings.effect} onchange={() => app.saveSettings()}><option value="ripple">{t('Ripple on press')}</option><option value="cross">{t('Cross on press')}</option><option value="none">{t('No effects')}</option></select></label>
+    <h3 class="divided">{t('MIDI keyboard and other programs')}</h3>
+    <label class="field"><span>{t('MIDI keyboard')}</span><select value={app.settings.midiIn} onchange={(e) => app.setMidiIn(e.currentTarget.value)}><option value="all">{app.inputs.length ? t('All connected') : t('Any, once connected')}</option><option value="">{t('None')}</option>{#each app.inputs as p}<option value={p.id}>{p.name}</option>{/each}</select></label>
+    <p class="muted">{t('It plays the sound chosen in the Keys view.')}</p>
     <label class="field"><span>{t('Send MIDI to')}</span><select value={app.settings.midiOut} onchange={(e) => app.setMidiOut(e.currentTarget.value)}><option value="">{t('Nowhere')}</option>{#each app.outputs as p}<option value={p.id}>{p.name}</option>{/each}</select></label>
     <p class="muted">{t('Use this to control another program, for example through a loopMIDI virtual port.')}</p>
     <h3 class="divided">{t('Keyboard')}</h3>
     <dl>{#each keys as [k, what]}<dt>{#each k as x}<kbd>{x}</kbd>{/each}</dt><dd>{what}</dd>{/each}</dl>
+    {#if app.update}
+      <h3 class="divided">{t('Updates')}</h3>
+      <p role="status">{t('Version {0}', app.update.version)}. {({ idle: '', checking: t('Checking…'), none: t('You have the latest version.'), available: t('Version {0} is available.', app.update.next ?? ''), loading: t('Downloading… {0}%', app.update.done ?? 0), ready: t('Ready to install.'), error: t('Could not check for updates.') })[app.update.state]}</p>
+      <div class="row">
+        {#if app.update.state === 'available'}<button class="go" onclick={() => app.installUpdate()}>{app.update.portable ? t('Open the download page') : t('Download and install')}</button>
+        {:else if app.update.state === 'ready'}<button class="go" onclick={() => app.installUpdate()}>{t('Restart and install')}</button>
+        {:else}<button disabled={app.update.state === 'checking' || app.update.state === 'loading'} onclick={() => app.checkUpdate()}>{t('Check for updates')}</button>{/if}
+      </div>
+      <label class="row"><input type="checkbox" role="switch" bind:checked={app.settings.updates} onchange={() => app.saveSettings()} /> {t('Check when the program starts')}</label>
+    {/if}
   </div>
 </dialog>
 <style>
@@ -47,4 +65,5 @@
   dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; align-items: center; }
   dt { display: flex; gap: 4px; } dd { margin: 0; color: var(--muted); }
   kbd { font: inherit; font-size: 12px; background: var(--raised); border: 1px solid var(--edge); border-radius: 5px; padding: 1px 7px; }
-  dialog { width: min(520px, 94vw); max-height: 88vh; overflow: auto; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.5); } dialog::backdrop { background: rgb(0 0 0 / 0.6); }</style>
+  dialog { width: min(520px, 94vw); }
+</style>

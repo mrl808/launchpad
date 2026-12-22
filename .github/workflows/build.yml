@@ -17,9 +17,16 @@ jobs:
       - run: npm run check
       - name: Sprawdź, czy sterownik dźwięku zawiera ASIO
         run: node -e "const {RtAudio}=require('audify');const r=new RtAudio(6);console.log(r.getApi());if(!/asio/i.test(r.getApi()))process.exit(1)"
+      # Podpis działa dopiero, gdy w sekretach repozytorium jest certyfikat; bez niego pliki powstają niepodpisane.
       - run: npm run dist
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with:
           name: Launchpad-Studio-Windows
-          path: release/*.exe
+          path: |
+            release/*.exe
+            release/latest.yml
+            release/*.blockmap
           if-no-files-found: error

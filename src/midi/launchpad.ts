@@ -99,12 +99,20 @@ function rgbDevice(model: string, id: number, topCC: number, mk2: boolean): Devi
   };
 }
 
+/** Pro (2015): układ „Programmer”, numery przycisków jak w MK3, a barwy 0–63. Dodatkowe przyciski z lewej i z dołu są pomijane. */
+function pro(): Device {
+  const d = rgbDevice('Launchpad Pro', 0x10, 91, true);
+  const sx = (...b: number[]) => [0xf0, 0, 0x20, 0x29, 2, 0x10, ...b, 0xf7];
+  return { ...d, init: [sx(0x21, 1), sx(0x2c, 3), sx(0x0e, 0)], exit: [sx(0x0e, 0), sx(0x2c, 0)] };
+}
+
 /** Rozpoznaje model po nazwie portu MIDI. */
 export function identify(name: string): Device | null {
   const n = name.toLowerCase();
   if (/lpminimk3|launchpad mini mk3/.test(n)) return rgbDevice('Launchpad Mini MK3', 0x0d, 91, false);
   if (/lpx|launchpad x/.test(n)) return rgbDevice('Launchpad X', 0x0c, 91, false);
-  if (/launchpad pro|launchpadpro|lppro/.test(n)) return null; // inny układ przycisków
+  if (/lppromk3|launchpad pro mk3/.test(n)) return rgbDevice('Launchpad Pro MK3', 0x0e, 91, false);
+  if (/launchpad pro/.test(n)) return pro();
   if (/launchpad mk2/.test(n)) return rgbDevice('Launchpad MK2', 0x18, 104, true);
   if (/launchpad/.test(n)) return legacy(/mini/.test(n) ? 'Launchpad Mini' : /launchpad s\b/.test(n) ? 'Launchpad S' : 'Launchpad');
   return null;
@@ -114,6 +122,9 @@ export function identify(name: string): Device | null {
  * „MIDIIN2 (LPMiniMK3 MIDI)”, a macOS i Linux „… MIDI In/Out” obok „… DAW In/Out”.
  */
 export function rankPort(name: string): number {
-  if (/daw/i.test(name)) return 2;
+  if (/daw|live port/i.test(name)) return 2;
+  if (/standalone/i.test(name)) return 0;
+  // Pro MK3: pierwszy port steruje, drugi to gniazdo DIN, trzeci to DAW
+  if (/lppromk3|pro mk3/i.test(name)) return /^midi(in|out)[23]/i.test(name) || /din/i.test(name) ? 2 : 0;
   return /^midi(in|out)2/i.test(name) ? 0 : 1;
 }

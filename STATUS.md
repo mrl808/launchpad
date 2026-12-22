@@ -1,6 +1,7 @@
 # Status projektu (22.12.2026)
 
-Na `master` jest wersja 0.9.0. Języki i nowy interfejs są na gałęzi `claude/nice-goodall-dnajn1` i czekają na scalenie.
+Na `master` jest wersja 0.9.0 z pięcioma językami i nowym interfejsem.
+Nowe funkcje (niżej: „Studio”) są na gałęzi `claude/nice-goodall-dnajn1` i czekają na zgodę na scalenie.
 Opis funkcji i budowy kodu: `README.md`.
 
 ## Ustalenia z użytkownikiem
@@ -18,20 +19,26 @@ Opis funkcji i budowy kodu: `README.md`.
 - Pięć języków (`src/core/i18n.svelte.ts`, `src/core/dict.ts`); `tests/i18n.test.ts` pilnuje, żeby żaden tekst nie został bez tłumaczenia.
 - Nowy interfejs: zakładki widoków, odtwarzacz na dole, ukrywana lista utworów, ikony, strzałki na siatce, na telefonie dolne menu.
 - Wyjście ASIO/WASAPI w osobnym procesie.
-- GitHub Actions buduje pliki `.exe`. Udany przebieg z commita `208f8d2`:
-  https://github.com/mrl808/launchpad/actions/runs/51008957341 (artefakt wygasa 22.03.2027).
+- Studio: import MP3/WAV z automatycznym cięciem i trudnością, trudność MIDI, malowanie świateł, oś czasu, dogrywanie,
+  układanie wzorów, eksport MP3/WAV/UniPack, cięcie sampli, dopasowanie tempa, głośność kroku, nagrywanie z wejścia ASIO,
+  nauka fragmentami z oceną równości i historią, gry i pokazy, Launchpad Pro, klawiatura MIDI, ikona, aktualizacje.
+- GitHub Actions buduje pliki `.exe`. Udany przebieg `master` z commita `245c95d` (jeszcze bez „Studia”):
+  https://github.com/mrl808/launchpad/actions/runs/51041617318
 
 ## Do zrobienia
 
-1. **Wydanie testowe 0.9.0** (pre-release), najlepiej po scaleniu języków i nowego interfejsu. Tag `v0.9.0` z `master`, pliki `Setup` i `Portable` z najnowszego udanego przebiegu Actions na `master`.
+1. **Wydanie testowe 0.9.0** (pre-release), najlepiej po scaleniu „Studia”. Tag `v0.9.0` z `master`, pliki `Setup` i `Portable` z najnowszego udanego przebiegu Actions na `master`.
    Publikuje użytkownik ręcznie: https://github.com/mrl808/launchpad/releases/new?tag=v0.9.0
    Sesje w chmurze dostają 403 przy tworzeniu wydań, a sieć blokuje pobranie artefaktu (`productionresultssa7.blob.core.windows.net`).
+   Aktualizacje w programie zadziałają tylko wtedy, gdy w wydaniu są też `latest.yml` i `*.blockmap` z tego samego artefaktu.
    Wersja 1.0.0 dopiero po udanych testach z punktów 2 i 3.
 2. **Test na prawdziwym sprzęcie**, najlepiej przed wydaniem:
    - czy program uruchamia się na Windowsie i wykrywa Launchpada,
    - czy przyciski i kolory zgadzają się z ekranem, w tym górny rząd i prawy przycisk G,
    - czy miganie działa,
-   - czy ASIO gra i przy jakim buforze nie trzeszczy.
+   - czy ASIO gra i przy jakim buforze nie trzeszczy,
+   - czy działa nagrywanie z wejścia ASIO, klawiatura MIDI i malowanie świateł z Launchpada,
+   - czy program znajduje i instaluje aktualizację (dopiero przy drugim wydaniu).
 3. **Test prawdziwej paczki UniPack**, najlepiej tej, której użytkownik chce używać. Format jest już sprawdzony z kodem UniPada (niżej),
    ale żadna prawdziwa paczka nie była jeszcze wczytana.
 
@@ -48,15 +55,19 @@ Import i odtwarzanie porównano z kodem `kimjisub/unipad-android` i jego zestawe
 ## Znane ograniczenia
 
 - Tłumaczeń na niemiecki, francuski i japoński nie sprawdził nikt, kto mówi w tych językach na co dzień.
-- Brak nagrywania z wejścia ASIO: mikrofon idzie przez zwykłe wejście systemu.
+- Nagrywanie z wejścia ASIO, Launchpad Pro i aktualizacje sprawdzono tylko na atrapach lub w kodzie.
+- Import nagrań sprawdzono na 8 prawdziwych utworach (7 z `librosa/data`, 1 od użytkownika: 6 minut, ok. 174 BPM, wykryte jako 87).
+  W sześciu cięcia zgadzają się z uderzeniami według librosy w 88–99%, także przy pływającym tempie. Słabo wypada orkiestra
+  smyczkowa („Taniec węgierski nr 5”, 43%); w folku z wokalem program i librosa wybierają różne tempo, więc wynik jest niepewny.
+  Tnie się całe nagranie, bez rozdzielania instrumentów. Najwyżej 512 padów, więc długie utwory mają rzadsze cięcia.
 - UniPack: pomijane są światła logo oraz okrągłe przyciski z dołu i lewej strony, a siatka jest ograniczona do 8×8.
-- Launchpad Mini MK3, X i MK2 (duży) są zaprogramowane z pamięci protokołu i niesprawdzone. Launchpad Pro nie jest obsługiwany.
-- Pliki `.exe` nie są podpisane.
+- Launchpad Mini MK3, X i MK2 (duży) są zaprogramowane z pamięci protokołu i niesprawdzone.
+- Pliki `.exe` nie są podpisane. Potrzebny jest płatny certyfikat w sekretach `CSC_LINK` i `CSC_KEY_PASSWORD`; workflow już je czyta.
 - Zmiana czegokolwiek w utworze wbudowanym (także głośności w mikserze) tworzy kopię „(moja wersja)”.
 
 ## Pomysły na później
 
-Gry i animacje świetlne, eksport utworu do WAV bez grania na żywo, układanie utworu z kilku wzorów sekwencera, ikona programu, praca offline w przeglądarce.
+Lepsze cięcie muzyki bez wyraźnych uderzeń, rozdzielanie instrumentów, praca offline w przeglądarce.
 
 ## Testy
 
@@ -68,4 +79,5 @@ node tests/e2e/asio-host.cjs   # proces ASIO z atrapą sterownika
 npx vite preview --port 4173   # w osobnym terminalu, potem:
 node tests/e2e/app.cjs         # cały scenariusz z udawanym Launchpadem (wymaga playwright)
 node tests/e2e/take.cjs        # nagranie i odtworzenie utworu, klawiatura, zmiana języka
+node tests/e2e/studio.cjs      # MP3/WAV, nauka, oś czasu, światła, eksport, gry; argument: katalog na zrzuty
 ```

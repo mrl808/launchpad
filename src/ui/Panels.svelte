@@ -6,9 +6,12 @@
   import { INST_NAMES } from './names';
   import { INSTRUMENTS } from '../engine/protocol';
   import { KIT, KIT_NAMES } from '../engine/drums';
-  import { parseKey, type PadSound } from '../core/types';
+  import { LEVELS, parseKey, type PadSound } from '../core/types';
   import Slider from './Slider.svelte';
   import PadPanel from './PadPanel.svelte';
+  import SongPanel from './SongPanel.svelte';
+  import LearnPanel from './LearnPanel.svelte';
+  import GamesPanel from './GamesPanel.svelte';
   const pads = $derived(Object.entries(app.project.pads).filter(([, p]) => p.sounds.length));
   const same = (a: PadSound, b: PadSound) => JSON.stringify(a) === JSON.stringify(b);
   function track(i: number, v: string): void {
@@ -24,14 +27,21 @@
 </script>
 
 {#if app.view === 'pads'}
-  <PadPanel />
+  {#if app.mode === 'practice'}<LearnPanel />{:else}<PadPanel />{/if}
+{:else if app.view === 'song'}
+  <SongPanel />
+{:else if app.view === 'games'}
+  <GamesPanel />
 {:else if app.view === 'seq'}
   <div class="row">
     <button class:go={app.seqOn} onclick={() => { app.gesture(); app.toggleSeq(); }}><Icon name={app.seqOn ? 'stop' : 'play'} />{app.seqOn ? t('Stop') : t('Run')}</button>
-    <button onclick={() => app.edit((p) => p.seq.patterns[app.pattern].forEach((r) => r.fill(false)))}>{t('Clear pattern')}</button>
+    <button onclick={() => app.edit((p) => p.seq.patterns[app.pattern].forEach((r) => r.fill(0)))}>{t('Clear pattern')}</button>
   </div>
   <div class="row"><span>{t('Pattern')}</span><div class="seg" role="group" aria-label={t('Pattern')}>{#each Array(4) as _, i}<button class:on={app.pattern === i} aria-pressed={app.pattern === i} onclick={() => (app.pattern = i)}>{i + 1}</button>{/each}</div>
-    <button onclick={() => { const to = (app.pattern + 1) % 4; app.edit((p) => { p.seq.patterns[to] = $state.snapshot(p.seq.patterns[app.pattern]) as boolean[][]; }); app.pattern = to; }}>{t('Copy to next')}</button></div>
+    <button onclick={() => { const to = (app.pattern + 1) % 4; app.edit((p) => { p.seq.patterns[to] = $state.snapshot(p.seq.patterns[app.pattern]) as number[][]; }); app.pattern = to; }}>{t('Copy to next')}</button></div>
+  <h3>{t('Step volume')}</h3>
+  <div class="row"><div class="seg grow" role="group" aria-label={t('Step volume')}>{#each [t('Loud'), t('Medium'), t('Soft')] as name, i}<button class="grow" class:on={app.stepLevel === LEVELS[i]} aria-pressed={app.stepLevel === LEVELS[i]} onclick={() => (app.stepLevel = LEVELS[i])}>{name}</button>{/each}</div></div>
+  <button onclick={() => (app.view = 'song')}>{t('Arrange patterns into a song')}<Icon name="right" /></button>
   <label class="field"><span>{t('Length')}</span><select value={app.project.seq.steps} onchange={(e) => { const v = +e.currentTarget.value; app.edit((p) => { p.seq.steps = v; }); app.seqPage = Math.min(app.seqPage, v / 8 - 1); }}>{#each [8, 16, 24, 32] as n}<option value={n}>{t('{0} steps', n)}</option>{/each}</select></label>
   <Slider label={t('Swing')} value={app.project.seq.swing} oninput={(v, f) => app.edit((p) => { p.seq.swing = v; }, f)} />
   <h3 class="divided">{t('Tracks')}</h3>
@@ -50,6 +60,7 @@
   <label class="field"><span>{t('Key')}</span><select bind:value={app.root}>{#each NOTES as n, i}<option value={i}>{letter(n)}</option>{/each}</select></label>
   <label class="field"><span>{t('Scale')}</span><select bind:value={app.scaleId}>{#each Object.entries(SCALES) as [id, s]}<option value={id}>{t(s.name)}</option>{/each}</select></label>
   <Slider label={t('Octave')} value={app.octave} min={1} max={6} step={1} show={String(app.octave)} oninput={(v) => (app.octave = v)} />
+  <p class="muted divided">{app.inputs.length && app.settings.midiIn ? t('MIDI keyboard: {0}', app.inputs.filter((x) => app.settings.midiIn === 'all' || x.id === app.settings.midiIn).map((x) => x.name).join(', ')) : t('Connect a MIDI keyboard to play this sound with real keys.')}</p>
 {:else}
   <div class="mix">
     {#each app.project.channels as c, i}

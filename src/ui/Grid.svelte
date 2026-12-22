@@ -52,13 +52,17 @@
   });
 
   function side(r: number): string {
+    if (app.view === 'games') return ['1', '2', '3'][r] ?? '';
     if (app.view === 'pads') return 'ABCDEFGH'[r];
     if (app.view === 'keys') return [t('Pno'), 'E-P', t('Org'), t('Str'), t('Bass'), 'Lead', t('Pluck'), t('Bell')][r];
     if (app.view === 'mixer') return 'M' + (r + 1);
     return r < 4 ? `${r * 8 + 1}–${r * 8 + 8}` : 'P' + (r - 3);
   }
-  const sideName = (r: number) => app.view === 'pads' ? t('Page {0}', 'ABCDEFGH'[r]) : app.view === 'mixer' ? t('Mute channel {0}', r + 1) : app.view === 'keys' ? t('Sound {0}', r + 1) : r < 4 ? t('Steps {0}', side(r)) : t('Pattern {0}', r - 3);
+  const sideName = (r: number) => app.view === 'games' ? [t('Memory'), t('Catch the light'), t('Lights out')][r] ?? '–' : app.view === 'pads' ? t('Page {0}', 'ABCDEFGH'[r]) : app.view === 'mixer' ? t('Mute channel {0}', r + 1) : app.view === 'keys' ? t('Sound {0}', r + 1) : r < 4 ? t('Steps {0}', side(r)) : t('Pattern {0}', r - 3);
+  /** W trakcie malowania i gry napisy tylko by przeszkadzały. */
+  const bare = $derived(app.view === 'games' || (app.painting && app.lights.mode === 'paint'));
   function text(i: number): string {
+    if (bare && i >= 9 && (i % 9 < 8 || app.view !== 'games')) return '';
     const r = Math.floor(i / 9) - 1, c = i % 9;
     if (r < 0) return TOP[c];
     if (c === 8) return side(r);
@@ -74,10 +78,13 @@
     if (e.button !== 0) return;
     app.gesture();
     const k = padOf(i);
-    if (k && app.editing) { app.selected = k; return; }
+    if (k && app.editing && !app.painting) { app.selected = k; return; }
     held.set(e.pointerId, i);
+    // palec też ma móc przeciągać po padach
+    if (app.painting) (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
     app.press(i);
   }
+  function drag(e: PointerEvent, i: number): void { if (held.has(e.pointerId) && held.get(e.pointerId) !== i && app.painting && app.lights.mode === 'paint') app.lights.paint(i, false); }
   function up(e: PointerEvent): void {
     const i = held.get(e.pointerId);
     if (i !== undefined) { held.delete(e.pointerId); app.release(i); }
@@ -99,16 +106,16 @@
     {:else}
       {const k = $derived(padOf(i))}
       <button
-        bind:this={cells[i]} class="cell" class:round={i < 9 || i % 9 === 8} class:sel={k && app.editing && app.selected === k} class:over={k && over === k}
+        bind:this={cells[i]} class="cell" class:round={i < 9 || i % 9 === 8} class:sel={k && (app.editing || (app.painting && app.lights.mode === 'pick')) && app.selected === k} class:over={k && over === k}
         aria-label={label(i)} title={i < 9 || i % 9 === 8 ? label(i) : undefined}
-        draggable={!!k && app.editing && !!app.project.pads[k]}
-        onpointerdown={(e) => down(e, i)}
+        draggable={!!k && app.editing && !app.painting && !!app.project.pads[k]}
+        onpointerdown={(e) => down(e, i)} onpointerenter={(e) => drag(e, i)}
         tabindex={focus === i ? 0 : -1} onfocus={() => (focus = i)}
-        onkeydown={(e) => { arrow(e, i); if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); if (k && app.editing) app.selected = k; else { app.gesture(); app.press(i); } } }}
+        onkeydown={(e) => { arrow(e, i); if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); if (k && app.editing && !app.painting) app.selected = k; else { app.gesture(); app.press(i); } } }}
         onkeyup={(e) => { if (e.key === 'Enter') app.release(i); }}
         ondragstart={(e) => { if (k) e.dataTransfer?.setData('text/x-pad', k); }}
         ondragover={(e) => { if (k) { e.preventDefault(); over = k; } }} ondragleave={() => (over = '')} ondrop={(e) => drop(e, i)}
-      >{#if i < 4}<Icon name={TOP_ICONS[i]} />{:else}<span>{text(i)}</span>{/if}</button>
+      >{#if i < 4 && !(app.painting && app.lights.mode === 'paint')}<Icon name={TOP_ICONS[i]} />{:else}<span>{text(i)}</span>{/if}</button>
     {/if}
   {/each}
 </div>

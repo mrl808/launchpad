@@ -2,13 +2,17 @@ import workletUrl from './worklet.ts?worker&url';
 import type { EngineIn, EngineOut } from './protocol';
 import { KIT, renderDrum } from './drums';
 
-export interface OutputDevice { api: 'web' | 'asio' | 'wasapi'; name: string }
-export interface OutputConfig extends OutputDevice { frames: number; queue: number }
+/** Stan aktualizacji programu. `portable`: wersja bez instalatora, którą trzeba pobrać samemu. */
+export interface UpdateInfo { state: 'idle' | 'checking' | 'none' | 'available' | 'loading' | 'ready' | 'error'; version: string; next?: string; done?: number; portable: boolean }
+/** `inputs`: liczba wejść nagrywania, które ma to samo urządzenie. */
+export interface OutputDevice { api: 'web' | 'asio' | 'wasapi'; name: string; inputs?: number }
+/** `input`: pierwsze wejście do nagrywania (-1 = bez wejścia), `channels`: jedno albo dwa. */
+export interface OutputConfig extends OutputDevice { frames: number; queue: number; input?: number; channels?: number }
 export interface OutputInfo { api: string; name: string; rate: number; latencyMs: number }
 export interface NativeStatus { t: 'opened'; rate: number; frames: number; latency: number }
 
 declare global {
-  interface Window { desktop?: { native: true; connect(): void } }
+  interface Window { desktop?: { native: true; connect(): void; updates?: { check(): void; install(): void; listen(fn: (x: UpdateInfo) => void): void } } }
 }
 
 /** Łączy interfejs z silnikiem, niezależnie od tego, gdzie on działa. */
@@ -79,7 +83,7 @@ export class EngineClient {
       void ctx.resume();
       this.info = { api: 'web', name: 'System default output', rate: ctx.sampleRate, latencyMs: ((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000 };
     } else {
-      const s = await this.request<NativeStatus>({ host: 'open', api: cfg.api, name: cfg.name, frames: cfg.frames, queue: cfg.queue }, 'opened');
+      const s = await this.request<NativeStatus>({ host: 'open', api: cfg.api, name: cfg.name, frames: cfg.frames, queue: cfg.queue, input: cfg.input ?? -1, channels: cfg.channels ?? 1 }, 'opened');
       this.rate = s.rate;
       const port = this.port!;
       this.attach((m) => port.postMessage(m));
@@ -87,6 +91,10 @@ export class EngineClient {
     }
     return this.info;
   }
+  /** Nagranie z wejścia karty dźwiękowej, tego samego sterownika, który odtwarza. */
+  async startInput(): Promise<void> { await this.request({ host: 'input', on: true }, 'input-on'); }
+  async stopInput(): Promise<{ l: Float32Array; r: Float32Array | null; rate: number }> { return this.request({ host: 'input', on: false }, 'input'); }
+
   /** Przeglądarka wymaga kliknięcia, zanim zagra dźwięk. */
   resume(): void { if (this.ctx?.state === 'suspended') void this.ctx.resume(); }
   get suspended(): boolean { return this.ctx?.state === 'suspended'; }

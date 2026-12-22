@@ -10,4 +10,10 @@ ipcRenderer.on('engine-port', (e) => {
   window.postMessage('engine-port', '*', [ch.port2]);
 });
 ipcRenderer.on('engine-died', () => died?.postMessage({ t: 'died' }));
-contextBridge.exposeInMainWorld('desktop', { native: true, connect: () => ipcRenderer.send('engine-connect') });
+contextBridge.exposeInMainWorld('desktop', {
+  native: true, connect: () => ipcRenderer.send('engine-connect'),
+  updates: {
+    check: () => ipcRenderer.send('update-check'), install: () => ipcRenderer.send('update-install'),
+    listen: (fn: (x: unknown) => void) => { ipcRenderer.on('update', (_e, x) => fn(x)); ipcRenderer.send('update-hello'); },
+  },
+});

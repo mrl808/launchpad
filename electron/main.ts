@@ -1,4 +1,5 @@
 import { app, BrowserWindow, MessageChannelMain, ipcMain, net, protocol, session, shell, utilityProcess } from 'electron';
+import { autoUpdater } from 'electron-updater';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -17,6 +18,32 @@ ipcMain.on('engine-connect', (event) => {
   event.sender.once('destroyed', stop);
   event.sender.once('did-start-navigation', stop);
   host.once('exit', () => { if (!event.sender.isDestroyed()) event.sender.send('engine-died'); });
+});
+
+// Aktualizacje z wydań na GitHubie. Nic nie pobiera się bez kliknięcia „Pobierz i zainstaluj”.
+const PAGE = 'https://github.com/mrl808/launchpad/releases';
+const portable = !!process.env.PORTABLE_EXECUTABLE_DIR;
+let update: { state: string; version: string; next?: string; done?: number; portable: boolean } = { state: 'idle', version: app.getVersion(), portable };
+const tell = (x: Partial<typeof update>) => { update = { ...update, ...x }; for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update', update); };
+autoUpdater.autoDownload = false; autoUpdater.autoInstallOnAppQuit = false;
+autoUpdater.allowPrerelease = app.getVersion().startsWith('0.');
+autoUpdater.logger = null;
+autoUpdater.on('update-available', (i) => tell({ state: 'available', next: i.version }));
+autoUpdater.on('update-not-available', () => tell({ state: 'none' }));
+autoUpdater.on('download-progress', (p) => tell({ state: 'loading', done: Math.round(p.percent) }));
+autoUpdater.on('update-downloaded', () => tell({ state: 'ready' }));
+autoUpdater.on('error', () => tell({ state: 'error' }));
+ipcMain.on('update-hello', () => tell({}));
+ipcMain.on('update-check', () => {
+  if (!app.isPackaged) { tell({ state: 'none' }); return; }
+  if (update.state === 'checking' || update.state === 'loading') return;
+  tell({ state: 'checking' });
+  autoUpdater.checkForUpdates().catch(() => tell({ state: 'error' }));
+});
+ipcMain.on('update-install', () => {
+  if (update.state === 'ready') autoUpdater.quitAndInstall();
+  else if (portable) void shell.openExternal(PAGE);
+  else if (update.state === 'available') { tell({ state: 'loading', done: 0 }); autoUpdater.downloadUpdate().catch(() => tell({ state: 'error' })); }
 });
 
 void app.whenReady().then(() => {

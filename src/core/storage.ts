@@ -1,7 +1,9 @@
-import type { Project } from './types';
+import { upgrade, type Level, type Project } from './types';
+import type { GameId, Show } from './games';
+import type { Result } from './practice';
 export interface SetlistItem { id: string; project: string }
-export interface Settings { output: { api: 'web' | 'asio' | 'wasapi'; name: string; frames: number; queue: number }; setlist: SetlistItem[]; current: string; midiOut: string; effect: 'ripple' | 'cross' | 'none' }
-export const DEFAULT_SETTINGS: Settings = { output: { api: 'web', name: '', frames: 128, queue: 2 }, setlist: [], current: '', midiOut: '', effect: 'ripple' };
+export interface Settings { output: { api: 'web' | 'asio' | 'wasapi'; name: string; frames: number; queue: number; input: number; inputs: number }; setlist: SetlistItem[]; current: string; midiOut: string; effect: 'ripple' | 'cross' | 'none'; midiIn: string; idle: Show | 'none'; level: Level; wait: boolean; results: Record<string, Result[]>; best: Partial<Record<GameId, number>>; updates: boolean }
+export const DEFAULT_SETTINGS: Settings = { output: { api: 'web', name: '', frames: 128, queue: 2, input: -1, inputs: 1 }, setlist: [], current: '', midiOut: '', effect: 'ripple', midiIn: 'all', idle: 'none', level: 'medium', wait: true, results: {}, best: {}, updates: true };
 
 const db = new Promise<IDBDatabase>((ok, no) => {
   const r = indexedDB.open('launchpad-studio', 1);
@@ -19,7 +21,7 @@ async function run<T>(stores: string[], mode: IDBTransactionMode, fn: (t: IDBTra
   });
 }
 export const store = {
-  projects: () => run<Project[]>(['projects'], 'readonly', (t) => t.objectStore('projects').getAll()),
+  projects: async () => (await run<Project[]>(['projects'], 'readonly', (t) => t.objectStore('projects').getAll())).map(upgrade),
   save: (p: Project) => run(['projects'], 'readwrite', (t) => { t.objectStore('projects').put(p); }),
   saveAll: (p: Project, files: Map<string, Uint8Array>) => run(['projects', 'samples'], 'readwrite', (t) => {
     t.objectStore('projects').put(p);
@@ -32,6 +34,6 @@ export const store = {
     t.objectStore('projects').delete(p.id);
     for (const id of Object.keys(p.samples)) if (!keep.has(id)) t.objectStore('samples').delete(id);
   }),
-  settings(): Settings { try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') }; } catch { return { ...DEFAULT_SETTINGS }; } },
+  settings(): Settings { try { const s = JSON.parse(localStorage.getItem('settings') ?? '{}'); return { ...DEFAULT_SETTINGS, ...s, output: { ...DEFAULT_SETTINGS.output, ...s.output } }; } catch { return structuredClone(DEFAULT_SETTINGS); } },
   saveSettings(s: Settings): void { localStorage.setItem('settings', JSON.stringify(s)); },
 };

@@ -3,20 +3,28 @@
   import Range from './Range.svelte';
   import { lang, t, tn } from '../core/i18n.svelte';
   import { app } from '../core/app.svelte';
-  import { accuracy } from '../core/practice';
+  import { accuracy, timing } from '../core/practice';
   import Grid from './Grid.svelte';
   import Library from './Library.svelte';
   import Panels from './Panels.svelte';
   import Live from './Live.svelte';
   import Settings from './Settings.svelte';
+  import ExportDialog from './ExportDialog.svelte';
+  import LightsPanel from './LightsPanel.svelte';
+  import Timeline from './Timeline.svelte';
+  import { editor } from '../core/songedit.svelte';
+  let saver = $state<HTMLDialogElement>();
   let dialog = $state<HTMLDialogElement>();
   /** Na telefonie widać naraz tylko jedną część okna. */
   let pane = $state<'songs' | 'play' | 'panel'>('play');
   let library = $state(localStorage.getItem('library') !== 'hidden');
   let files = $state(false);
-  const VIEWS = $derived({ pads: t('Pads'), seq: t('Sequencer'), keys: t('Keys'), mixer: t('Mixer') });
+  const VIEWS = $derived({ pads: t('Pads'), song: t('Song'), seq: t('Sequencer'), keys: t('Keys'), mixer: t('Mixer'), games: t('Games') });
   function toggleLibrary(): void { library = !library; localStorage.setItem('library', library ? 'shown' : 'hidden'); }
-  let side = $state<'view' | 'live'>('view');
+  let side = $state<'view' | 'lights' | 'live'>('view');
+  const tab = $derived(side === 'lights' && app.view !== 'pads' ? 'view' : side);
+  $effect(() => { app.lights.open = app.view === 'pads' && tab === 'lights'; });
+  $effect(() => { if (app.mode === 'practice') side = 'view'; });
   let meter = $state(0);
   $effect(() => { const id = setInterval(() => { meter = Math.min(1, app.engine.peak); app.engine.peak *= 0.6; }, 50); return () => clearInterval(id); });
   $effect(() => { document.documentElement.lang = lang(); });
@@ -38,8 +46,11 @@
   }
   function keyup(e: KeyboardEvent): void { if (e.code === 'Space' && !typing(e)) e.preventDefault(); const i = cellFor(e.code); if (i >= 0) app.release(i); }
   function drop(e: DragEvent): void {
-    e.preventDefault(); files = false;
-    const f = [...(e.dataTransfer?.files ?? [])].filter((x) => /\.(zip|uni|midi?|lpad)$/i.test(x.name));
+    files = false;
+    // plik upuszczony na pad obsłużyła już siatka
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    const f = [...(e.dataTransfer?.files ?? [])].filter((x) => /\.(zip|uni|midi?|lpad|wav|mp3|ogg|flac|m4a|aac|opus)$/i.test(x.name));
     if (f.length) void app.importFiles(f);
   }
 </script>
@@ -54,7 +65,7 @@
     <input class="title" type="text" aria-label={t('Title')} title={t('Title')} value={tn(app.project.title)} onchange={(e) => { const v = e.currentTarget.value; app.edit((p) => { p.title = v; }); }} />
     {@render action('undo', t('Undo'), () => app.undo(), !app.canUndo)}
     {@render action('redo', t('Redo'), () => app.redo(), !app.canRedo)}
-    {@render action('save', t('Save to file'), () => app.exportProject())}
+    {@render action('save', t('Save to file'), () => saver?.showModal())}
     <span class="grow"></span>
     <span class="status" class:live={app.deviceName} title={t(app.midiStatus)}><i></i><span>{t(app.midiStatus)}</span></span>
     <div class="vol"><Icon name="volume" /><div><Range aria-label={t('Master volume')} title={t('Master volume')} value={app.fx.volume} oninput={(e) => app.setFx({ volume: e.currentTarget.valueAsNumber })} /><div class="meter" aria-hidden="true"><div style:width="{meter * 100}%" class:hot={meter > 0.95}></div></div></div></div>
@@ -65,13 +76,20 @@
 
   <main>
     <div class="tools">
-      <div class="seg" role="group" aria-label={t('View')}>{#each Object.entries(VIEWS) as [id, name]}<button class:on={app.view === id} aria-pressed={app.view === id} onclick={() => { app.view = id as typeof app.view; side = 'view'; }}>{name}</button>{/each}</div>
-      {#if app.view === 'pads'}<label class="row edit"><input type="checkbox" role="switch" bind:checked={app.editing} /> {t('Edit silently')}</label>{/if}
+      <div class="seg views" role="group" aria-label={t('View')}>{#each Object.entries(VIEWS) as [id, name]}<button class:on={app.view === id} aria-pressed={app.view === id} onclick={() => { app.view = id as typeof app.view; side = 'view'; }}>{name}</button>{/each}</div>
+      {#if app.view === 'song'}
+        <div class="row"><label class="row"><span class="muted">{t('Grid')}</span><select bind:value={editor.snap}><option value={0}>{t('Free')}</option><option value={1}>1/4</option><option value={0.5}>1/8</option><option value={0.25}>1/16</option></select></label>
+        {@render action('minus', t('Zoom out'), () => (editor.zoom = editor.zoom < 12 ? 0 : editor.zoom / 1.5))}{@render action('plus', t('Zoom in'), () => (editor.zoom = Math.min(1200, Math.max(30, editor.zoom) * 1.5)))}<button class="quiet" disabled={!editor.zoom} onclick={() => (editor.zoom = 0)}>{t('Whole song')}</button></div>
+      {:else if app.view === 'pads' && !app.lights.open}<label class="row edit"><input type="checkbox" role="switch" bind:checked={app.editing} /> {t('Edit silently')}</label>{/if}
     </div>
-    <div class="stage"><Grid /></div>
+    <div class="stage">{#if app.view === 'song'}<Timeline />{:else}<Grid />{/if}</div>
     <div class="tools foot">
-      {#if app.score}
-        <strong class="num">{accuracy(app.score)}% {t('accuracy')}</strong><span class="num">{app.score.hits}/{app.score.total}</span><span class="num">{t('Streak {0}', app.score.combo)}</span><span class="muted">{t('Green: play now. Dimmed: next.')}</span>
+      {#if app.view === 'games'}
+        {#if app.game}<strong class="num">{t('Score: {0}', app.gameView.score)}</strong>{#if app.gameView.left !== null}<span class="num">{t('{0} s left', app.gameView.left)}</span>{/if}{#if app.gameView.over}<span>{t('Game over. Press any pad to play again.')}</span>{/if}
+        {:else}<span class="muted">{t('Choose a game on the right, or press any pad to start.')}</span>{/if}
+      {:else if app.score}
+        {const even = $derived(timing(app.score))}
+        <strong class="num">{accuracy(app.score)}% {t('accuracy')}</strong><span class="num">{app.score.hits}/{app.score.total}</span><span class="num">{t('Streak {0}', app.score.combo)}</span>{#if even !== null}<span class="num">{t('Timing')} {even}%</span>{/if}<span class="muted">{t('Green: play now. Dimmed: next.')}</span>
       {:else}
         {const loops = $derived(app.running ? t('Stop loops') : t('Start loops'))}
         {const take = $derived(app.take ? t('Finish song') : t('Record song'))}
@@ -86,8 +104,8 @@
   </main>
 
   <aside class="right">
-    <div class="seg wide" role="group"><button class:on={side === 'view'} aria-pressed={side === 'view'} onclick={() => (side = 'view')}>{app.view === 'pads' ? t('Pad') : VIEWS[app.view]}</button><button class:on={side === 'live'} aria-pressed={side === 'live'} onclick={() => (side = 'live')}>{t('Loops and effects')}</button></div>
-    {#if side === 'view'}<Panels />{:else}<Live />{/if}
+    <div class="seg wide" role="group"><button class:on={tab === 'view'} aria-pressed={tab === 'view'} onclick={() => (side = 'view')}>{app.view !== 'pads' ? VIEWS[app.view] : app.mode === 'practice' ? t('Learn') : t('Pad')}</button>{#if app.view === 'pads'}<button class:on={tab === 'lights'} aria-pressed={tab === 'lights'} onclick={() => (side = 'lights')}>{t('Lights')}</button>{/if}<button class:on={tab === 'live'} aria-pressed={tab === 'live'} onclick={() => (side = 'live')}>{t('Loops & FX')}</button></div>
+    {#if tab === 'view'}<Panels />{:else if tab === 'lights'}<LightsPanel />{:else}<Live />{/if}
   </aside>
 
   <footer>
@@ -102,12 +120,13 @@
     <select aria-label={t('Speed')} title={t('Speed')} value={app.speed} onchange={(e) => app.setSpeed(+e.currentTarget.value)}>{#each [0.25, 0.5, 0.75, 1, 1.25, 1.5] as s}<option value={s}>{s}×</option>{/each}</select>
   </footer>
   <nav>
-    {#each [['songs', 'note', t('Songs')], ['play', 'grid', t('Pads')], ['panel', 'settings', t('Sound')]] as const as [id, icon, name]}<button class="quiet" class:here={pane === id} aria-current={pane === id ? 'page' : undefined} onclick={() => (pane = id)}><Icon name={icon} />{name}</button>{/each}
+    {#each [['songs', 'note', t('Songs')], ['play', 'grid', t('Play')], ['panel', 'settings', t('Tools')]] as const as [id, icon, name]}<button class="quiet" class:here={pane === id} aria-current={pane === id ? 'page' : undefined} onclick={() => (pane = id)}><Icon name={icon} />{name}</button>{/each}
   </nav>
 </div>
 {#snippet play(text: string, icon: IconName)}<button class="play" aria-label={text} title={text} disabled={!app.length} onclick={() => app.toggleSong()}><Icon name={icon} /></button>{/snippet}
 <div class="toasts" role="status">{#if app.busy}<div>{app.busy}</div>{/if}{#if app.toast}<div class:error={app.toast.error}>{app.toast.text}</div>{/if}</div>
 <Settings bind:dialog />
+<ExportDialog bind:dialog={saver} />
 
 <style>
   .shell { height: 100%; display: grid; grid-template: auto minmax(0, 1fr) auto / 256px minmax(0, 1fr) 316px; }
@@ -148,9 +167,10 @@
   .seek { flex: 1; min-width: 80px; display: flex; }
   .part { max-width: 210px; }
   nav { display: none; }
-  .toasts { position: fixed; bottom: 82px; left: 50%; translate: -50% 0; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; z-index: 5; width: max-content; max-width: min(560px, 92vw); }
+  .toasts { position: fixed; top: 8px; left: 50%; translate: -50% 0; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; z-index: 5; width: max-content; max-width: min(560px, 92vw); }
   .toasts div { background: var(--text); color: #15171a; padding: 10px 16px; border-radius: 10px; box-shadow: 0 6px 24px rgb(0 0 0 / 0.45); }
   .toasts .error { background: #ffd3cf; color: #4a0700; }
+  @container (max-width: 600px) { .views { flex-wrap: wrap; justify-content: center; } .views button { flex: 1 1 30%; } }
   @container (max-width: 960px) { .extra { display: none; } }
   @container (max-width: 715px) { .txt:not(.keep) { display: none; } }
   @container (max-width: 440px) { .foot { gap: 6px; } .unit { display: none; } }
@@ -164,6 +184,5 @@
     nav { display: flex; background: var(--panel); border-top: 1px solid var(--line); padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); }
     nav button { flex: 1; flex-direction: column; gap: 2px; font-size: 12px; min-height: 50px; }
     nav .here { color: var(--amber); }
-    .toasts { bottom: 180px; }
   }
 </style>

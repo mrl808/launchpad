@@ -1,4 +1,5 @@
-import { cell, newPad, newProject, padCell, padKey, type LedAnim, type PadSound, type Project, type SongEvent } from './types';
+import { zip, strToU8, type AsyncZippable } from 'fflate';
+import { cell, newPad, newProject, padCell, padKey, parseKey, type LedAnim, type Pad, type PadSound, type Project, type SongEvent } from './types';
 import { PALETTE } from './palette';
 import { hueColor } from './midi';
 import { t as tr } from './i18n.svelte';
@@ -164,4 +165,98 @@ export function readUnipack(entries: Record<string, Uint8Array>, fallback: strin
   if (bad.sound + bad.led + bad.auto) warnings.push(tr('Unreadable lines skipped: {0}', bad.sound + bad.led + bad.auto));
   if (!project.song.length) warnings.push(tr('The pack has no auto play, you can play it by hand'));
   return { project, files, warnings };
+}
+
+export interface UnipackAudio {
+  /** plik źródłowy, jeśli pad gra go bez żadnych zmian */
+  original(s: PadSound): Promise<{ bytes: Uint8Array; ext: string } | null>;
+  /** dźwięk pada policzony silnikiem; `hold` to czas trzymania w sekundach */
+  render(pad: Pad, s: PadSound, hold: number): Promise<Uint8Array>;
+  /** podkład i ułożone wzory jako jeden plik albo null */
+  backing(): Promise<Uint8Array | null>;
+}
+const plain = (p: Pad) => p.volume === 1 && !p.pan && !p.pitch && p.start === 0 && p.end === 1 && !p.reverse && !p.attack;
+
+/** Zapis paczki dla UniPada: info, keySound, sounds/, keyLED/ i autoPlay. */
+export async function exportUnipack(p: Project, title: string, audio: UnipackAudio, progress: (x: number) => void = () => {}): Promise<{ zip: Uint8Array; warnings: string[] }> {
+  const z: AsyncZippable = {}, warnings: string[] = [];
+  const keys = Object.keys(p.pads).filter((k) => p.pads[k].sounds.length).sort((a, b) => { const x = parseKey(a), y = parseKey(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
+  const start = p.song.find((e) => e.type === 'on')?.page ?? 0;
+  const chains = Math.min(24, 1 + Math.max(0, start, ...keys.map((k) => parseKey(k)[0]), ...Object.keys(p.leds).map((k) => parseKey(k)[0])));
+  if (chains > 8) warnings.push(tr('UniPad shows buttons for 8 pages only'));
+  // przeciętny czas trzymania pada w utworze mówi, jak długa ma być nuta syntezatora
+  const held = new Map<string, number[]>(), open = new Map<string, number>();
+  for (const e of p.song) { const k = padKey(e.page, e.r, e.c); if (e.type === 'on') open.set(k, e.t); else if (e.type === 'off' && open.has(k)) { held.set(k, [...(held.get(k) ?? []), e.t - open.get(k)!]); open.delete(k); } }
+  const typical = (k: string) => { const l = (held.get(k) ?? []).sort((a, b) => a - b); return Math.min(8, Math.max(0.15, l[l.length >> 1] ?? 0.6)); };
+
+  const sound: string[] = [], names = new Map<string, string>();
+  let done = 0;
+  for (const k of keys) {
+    const pad = p.pads[k], [pg, r, c] = parseKey(k);
+    if (pg >= chains) continue;
+    for (const s of pad.sounds) {
+      const src = plain(pad) ? await audio.original(s) : null, hold = pad.mode === 'hold' || s.kind === 'synth' ? typical(k) : 0;
+      // jednakowe dźwięki trafiają do paczki raz
+      const same = JSON.stringify([s.kind === 'sample' ? [s.id, s.bpm] : s, !src && [pad.volume, pad.pan, pad.pitch, pad.start, pad.end, pad.reverse, pad.attack, pad.release, hold.toFixed(1)]]);
+      let name = names.get(same);
+      if (!name) {
+        name = `${String(names.size + 1).padStart(3, '0')}.${src?.ext ?? 'wav'}`;
+        z[`sounds/${name}`] = [src?.bytes ?? (await audio.render(pad, s, hold)), { level: src ? 0 : 6 }];
+        names.set(same, name);
+      }
+      const loop = pad.mode === 'loop' ? 0 : s.kind === 'sample' ? s.loop ?? 1 : 1;
+      const worm = s.kind === 'sample' && s.wormhole !== undefined ? ` ${s.wormhole + 1}` : '';
+      sound.push(`${pg + 1} ${r + 1} ${c + 1} ${name} ${loop}${worm}`);
+    }
+    progress(++done / (keys.length + 1));
+  }
+  const auto: string[] = [];
+  let ms = 0, page = -1;
+  const turn = (n: number) => { auto.push(`chain ${n + 1}`); page = n; };
+  const back = await audio.backing();
+  if (back) {
+    // podkład naciska sam autoodtwarzacz, na wolnym padzie pierwszej strony
+    let spot = -1;
+    for (let i = 63; i >= 0 && spot < 0; i--) if (!p.pads[padKey(start, i >> 3, i & 7)]?.sounds.length) spot = i;
+    if (spot < 0) warnings.push(tr('No free pad for the backing, so it was left out'));
+    else {
+      z['sounds/backing.wav'] = [back, { level: 6 }];
+      sound.push(`${start + 1} ${(spot >> 3) + 1} ${(spot & 7) + 1} backing.wav 1`);
+      turn(start); auto.push(`touch ${(spot >> 3) + 1} ${(spot & 7) + 1}`);
+    }
+  }
+  for (const e of p.song) {
+    const t = Math.round(e.t * 1000);
+    if (e.page >= chains) continue;
+    if (e.type === 'off' && e.page !== page) continue; // w UniPadzie puszczenie zawsze dotyczy strony, którą widać
+    if (t > ms) { auto.push(`delay ${t - ms}`); ms = t; }
+    if (e.type === 'page') turn(e.page);
+    else { if (e.page !== page) turn(e.page); auto.push(`${e.type} ${e.r + 1} ${e.c + 1}`); }
+  }
+  for (const [k, list] of Object.entries(p.leds)) {
+    const [pg, r, c] = parseKey(k);
+    if (pg >= chains) continue;
+    list.forEach((a, i) => {
+      const out: string[] = [];
+      let at = 0;
+      const wait = (t: number) => { const m = Math.round(t * 1000); if (m > at) { out.push(`delay ${m - at}`); at = m; } };
+      for (const s of a.steps) {
+        wait(s.t);
+        if (s.page !== undefined) { out.push(`chain ${s.page + 1}`); continue; }
+        const row = Math.floor(s.cell / 9), col = s.cell % 9;
+        if (s.cell === 8 || s.cell < 0) continue;
+        const where = row === 0 ? `mc ${col + 1}` : col === 8 ? `mc ${row + 8}` : `${row} ${col + 1}`;
+        if (s.color === null) out.push(`off ${where}`);
+        else { const v = PALETTE.indexOf(s.color.toLowerCase()); out.push(v > 0 ? `on ${where} auto ${v}` : `on ${where} ${s.color.slice(1)}`); }
+      }
+      wait(a.length);
+      z[`keyLED/${pg + 1} ${r + 1} ${c + 1} ${a.loop}${list.length > 1 ? ' ' + String.fromCharCode(97 + i) : ''}`] = strToU8(out.join('\r\n'));
+    });
+  }
+  const line = (s: string) => s.replace(/[\r\n]+/g, ' ');
+  z.info = strToU8([`title=${line(title)}`, `producerName=${line(p.author)}`, 'buttonX=8', 'buttonY=8', `chain=${chains}`, 'squareButton=true', 'landscape=true'].join('\r\n'));
+  z.keySound = strToU8(sound.join('\r\n'));
+  if (p.song.some((e) => e.type === 'on') || back) z.autoPlay = strToU8(auto.join('\r\n'));
+  progress(1);
+  return { zip: await new Promise((ok, no) => zip(z, (e, r) => (e ? no(e) : ok(r)))), warnings };
 }

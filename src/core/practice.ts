@@ -18,8 +18,16 @@ export function practiceSteps(song: SongEvent[], window = 0.045): PracticeStep[]
   }
   return out;
 }
-export interface Score { hits: number; wrong: number; combo: number; best: number; total: number }
-export const accuracy = (s: Score) => (s.hits + s.wrong ? Math.round((100 * s.hits) / (s.hits + s.wrong)) : 100);
+/** `missed`: nuty, których nie zagrano na czas (tylko bez czekania). `late` i `early` to wyczucie czasu. */
+export interface Score { hits: number; wrong: number; missed: number; combo: number; best: number; total: number; perfect: number; good: number; early: number; late: number }
+export const newScore = (total: number): Score => ({ hits: 0, wrong: 0, missed: 0, combo: 0, best: 0, total, perfect: 0, good: 0, early: 0, late: 0 });
+export const accuracy = (s: Score) => (s.hits + s.wrong + s.missed ? Math.round((100 * s.hits) / (s.hits + s.wrong + s.missed)) : 100);
+export type Grade = 'perfect' | 'good' | 'early' | 'late';
+/** Ocena trafienia po błędzie w sekundach; ujemny to za wcześnie. */
+export const grade = (err: number): Grade => (Math.abs(err) <= 0.06 ? 'perfect' : Math.abs(err) <= 0.13 ? 'good' : err < 0 ? 'early' : 'late');
+/** Równość gry: 100% to same trafienia w punkt. */
+export function timing(s: Score): number | null { const n = s.perfect + s.good + s.early + s.late; return n ? Math.round((100 * (s.perfect + s.good * 0.7 + (s.early + s.late) * 0.2)) / n) : null; }
+export interface Result { at: number; accuracy: number; timing: number | null; speed: number; part: boolean }
 
 /** Zdarzenia zapętlone na odcinku beatów [from, to). */
 export function loopWindow<T extends { b: number }>(events: T[], beats: number, from: number, to: number): { e: T; at: number }[] {

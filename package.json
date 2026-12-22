@@ -20,6 +20,11 @@
     "appId": "io.github.launchpad.studio",
     "productName": "Launchpad Studio",
     "npmRebuild": false,
+    "publish": {
+      "provider": "github",
+      "owner": "mrl808",
+      "repo": "launchpad"
+    },
     "directories": {
       "output": "release"
     },
@@ -49,11 +54,13 @@
     "audify": "^1.10.1"
   },
   "devDependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@types/audioworklet": "^0.0.103",
     "@types/node": "^26.6.12",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
     "esbuild": "^0.28.2",
     "fflate": "^0.8.4",
     "svelte": "^5.63.0",

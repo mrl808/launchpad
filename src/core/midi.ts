@@ -1,4 +1,4 @@
-import { newPad, newProject, padKey, type BackingNote, type Instrument, type MidiTrack, type Project, type SongEvent } from './types';
+import { newPad, newProject, padKey, type BackingNote, type Instrument, type Level, type MidiTrack, type Project, type SongEvent } from './types';
 
 /** Parser Standard MIDI File (format 0 i 1). */
 export function parseMidi(data: Uint8Array): { tracks: MidiTrack[]; bpm: number; title: string } {
@@ -131,11 +131,28 @@ export function pickMelody(tracks: MidiTrack[]): number {
   return best;
 }
 
+/** Prostsza partia: po jednym, najwyższym dźwięku naraz i nie gęściej niż co `gap` sekund. Reszta trafia do podkładu. */
+export function thin<T extends { t: number; note: number }>(notes: T[], gap: number): { play: T[]; rest: T[] } {
+  const play: T[] = [], rest: T[] = [];
+  for (let i = 0, last = -Infinity; i < notes.length;) {
+    let j = i;
+    while (j < notes.length && notes[j].t - notes[i].t < 0.03) j++;
+    const group = notes.slice(i, j), top = group.reduce((a, b) => (b.note > a.note ? b : a));
+    const take = top.t - last >= gap - 0.03;
+    if (take) { play.push(top); last = top.t; }
+    rest.push(...group.filter((n) => !take || n !== top));
+    i = j;
+  }
+  return { play, rest };
+}
+
 /** Rozkłada wybraną ścieżkę na pady; pozostałe grają jako podkład. */
-export function arrange(p: Project, play: number): void {
+export function arrange(p: Project, play: number, level: Level = p.midi!.level ?? 'hard'): void {
   const midi = p.midi!;
-  midi.play = play;
-  const tr = midi.tracks.find((t) => t.id === play)!;
+  midi.play = play; midi.level = level;
+  const source = midi.tracks.find((t) => t.id === play)!;
+  const split = level === 'hard' ? { play: source.notes, rest: [] } : thin(source.notes, (level === 'easy' ? 60 : 30) / p.bpm);
+  const tr = { ...source, notes: split.play };
   const pitches = [...new Set(tr.notes.map((n) => n.note))].sort((a, b) => a - b);
   p.pads = {}; p.leds = {};
   // najniższy dźwięk w lewym dolnym rogu; mało dźwięków układamy na środku
@@ -166,14 +183,14 @@ export function arrange(p: Project, play: number): void {
   }
   const rank = { page: 1, off: 0, on: 2 };
   p.song = song.sort((a, b) => a.t - b.t || rank[a.type] - rank[b.type]);
-  p.backing = midi.tracks.filter((t) => t.id !== play)
+  p.backing = [{ ...source, notes: split.rest }, ...midi.tracks.filter((t) => t.id !== play)]
     .flatMap((t) => t.notes.map((n): BackingNote => ({ ...n, inst: t.inst })))
     .sort((a, b) => a.t - b.t);
 }
 
-export function midiProject(data: Uint8Array, fileName: string): Project {
+export function midiProject(data: Uint8Array, fileName: string, level: Level = 'hard'): Project {
   const { tracks, bpm, title } = parseMidi(data);
   const p = newProject({ title: fileName.replace(/\.midi?$/i, '') || title, source: 'midi', bpm: Math.min(300, Math.max(30, bpm)), midi: { tracks, play: 0 } });
-  arrange(p, pickMelody(tracks));
+  arrange(p, pickMelody(tracks), level);
   return p;
 }

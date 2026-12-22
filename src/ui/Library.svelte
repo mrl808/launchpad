@@ -2,7 +2,7 @@
   import Icon from './Icon.svelte';
   import { t, tn } from '../core/i18n.svelte';
   import { app } from '../core/app.svelte';
-  import { songLength, type Project } from '../core/types';
+  import { songLength, type Level, type Project } from '../core/types';
   let { onopen }: { onopen?: () => void } = $props();
   let tab = $state<'songs' | 'queue'>('songs');
   let query = $state('');
@@ -44,7 +44,8 @@
     <button class="grow" onclick={() => input.click()}><Icon name="load" /><span class="cut">{t('Import song')}</span></button>
     <button class="icon" aria-label={t('New project')} title={t('New project')} onclick={() => app.create()}><Icon name="plus" /></button>
   </div>
-  <input bind:this={input} type="file" hidden multiple accept=".zip,.uni,.mid,.midi,.lpad" onchange={(e) => { void app.importFiles([...(e.currentTarget.files ?? [])]); e.currentTarget.value = ''; }} />
+  <input bind:this={input} type="file" hidden multiple accept=".zip,.uni,.mid,.midi,.lpad,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus" onchange={(e) => { void app.importFiles([...(e.currentTarget.files ?? [])]); e.currentTarget.value = ''; }} />
+  <label class="row level"><span class="muted grow">{t('Difficulty of MP3 and MIDI')}</span><select value={app.settings.level} onchange={(e) => { app.settings.level = e.currentTarget.value as Level; app.saveSettings(); }}><option value="easy">{t('Easy')}</option><option value="medium">{t('Medium')}</option><option value="hard">{t('Hard')}</option></select></label>
   <label class="search"><Icon name="search" /><input type="text" placeholder={t('Search songs')} aria-label={t('Search songs')} bind:value={query} /></label>
   <ul>
     {#each shown as p (p.id)}
@@ -57,7 +58,7 @@
       </li>
     {:else}<li class="muted">{t('Nothing matches “{0}”', query)}</li>{/each}
   </ul>
-  <p class="muted hint">{t('Supported files: UniPack (.zip), MIDI (.mid) and .lpad projects. You can also drop them on the window.')}</p>
+  <p class="muted hint">{t('MP3 and other recordings are cut onto the pads automatically. You can also import MIDI, UniPack (.zip) and .lpad, or drop files on the window.')}</p>
 {:else}
   <div class="row">
     <button class="go grow" disabled={!queue.length} onclick={() => { app.gesture(); void app.playSetlist(0); }}><Icon name="play" />{t('Play in order')}</button>
@@ -81,6 +82,7 @@
   li:hover { background: var(--raised); }
   li.muted { padding: 8px; }
   li .icon { width: 30px; }
+  .level { flex-wrap: nowrap; font-size: 13px; }
   .search { position: relative; display: flex; align-items: center; color: var(--muted); }
   .search :global(svg) { position: absolute; left: 10px; }
   .search input { width: 100%; padding-left: 36px; color: var(--text); }
