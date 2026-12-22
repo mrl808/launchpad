@@ -1,0 +1,25 @@
+name: Aplikacja Windows
+on:
+  push:
+    branches: [master, 'claude/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run check
+      - name: Sprawdź, czy sterownik dźwięku zawiera ASIO
+        run: node -e "const {RtAudio}=require('audify');const r=new RtAudio(6);console.log(r.getApi());if(!/asio/i.test(r.getApi()))process.exit(1)"
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Launchpad-Studio-Windows
+          path: release/*.exe
+          if-no-files-found: error

@@ -1,0 +1,40 @@
+:root {
+  color-scheme: dark;
+  --bg: #15171a; --panel: #1d2024; --raised: #292d33; --line: #363b42; --text: #eceef0; --muted: #a3abb5;
+  --amber: #ffb000; --green: #3ddc68; --red: #ff5a4f;
+  font: 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); overflow: hidden; }
+#app { height: 100dvh; }
+h2, h3, p { margin: 0; }
+h2 { font-size: 15px; font-weight: 600; }
+h3 { font-size: 13px; font-weight: 600; }
+button, select, input { font: inherit; color: inherit; }
+button, select, input:not([type]), input[type='text'], input[type='number'] {
+  background: var(--raised); border: 1px solid transparent; border-radius: 6px; padding: 5px 10px; min-height: 32px;
+}
+button { cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled, .on, .go, .cell) { background: #353a42; }
+button:disabled { opacity: 0.4; cursor: default; }
+button.on { background: var(--amber); color: #1b1300; }
+button.go { background: var(--green); color: #04210c; }
+button.on:hover, button.go:hover { filter: brightness(1.1); }
+button.rec.on { background: var(--red); color: #2b0300; }
+button.quiet { background: none; color: var(--muted); }
+button.quiet:hover:not(:disabled) { color: var(--text); background: var(--raised); }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+input[type='range'] { width: 100%; accent-color: var(--amber); min-width: 0; margin: 0; }
+input[type='color'] { width: 40px; height: 32px; padding: 2px; border: 0; border-radius: 6px; background: var(--raised); }
+.muted { color: var(--muted); }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.grow { flex: 1; min-width: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.field { display: grid; grid-template-columns: 112px 1fr 48px; align-items: center; gap: 10px; }
+.field > span:last-child { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.field > select, .field > input:not([type='range']) { grid-column: 2 / 4; width: 100%; }
+.seg { display: inline-flex; background: var(--raised); border-radius: 6px; }
+.seg button { background: none; }
+.seg button.on { background: var(--amber); }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

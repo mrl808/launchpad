@@ -1,0 +1,65 @@
+{
+  "name": "launchpad-studio",
+  "productName": "Launchpad Studio",
+  "version": "1.0.0",
+  "description": "Granie, pętle, sekwencer i utwory na Novation Launchpad",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings --compiler-warnings class_directive_deprecated:ignore",
+    "test": "vitest run",
+    "build:electron": "vite build && node electron/build.mjs",
+    "app": "npm run build:electron && electron .",
+    "dist": "npm run build:electron && electron-builder --win --publish never"
+  },
+  "build": {
+    "appId": "io.github.launchpad.studio",
+    "productName": "Launchpad Studio",
+    "npmRebuild": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "dist-electron/**"
+    ],
+    "asarUnpack": [
+      "**/node_modules/audify/**"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Launchpad-Studio-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "Launchpad-Studio-Portable-${version}.exe"
+    }
+  },
+  "dependencies": {
+    "audify": "^1.10.1"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@types/audioworklet": "^0.0.103",
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "5.9",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

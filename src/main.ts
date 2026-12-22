@@ -1,0 +1,6 @@
+import { mount } from 'svelte';
+import App from './ui/App.svelte';
+import './ui/app.css';
+import { app } from './core/app.svelte';
+mount(App, { target: document.getElementById('app')! });
+void app.init();

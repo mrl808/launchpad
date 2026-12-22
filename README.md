@@ -1,52 +1,58 @@
-![GitHub](https://img.shields.io/github/license/temamagic/launchpad)
-![GitHub last commit](https://img.shields.io/github/last-commit/temamagic/launchpad)
-![GitHub issues](https://img.shields.io/github/issues/temamagic/launchpad)
-![GitHub pull requests](https://img.shields.io/github/issues-pr/temamagic/launchpad)
-![GitHub tag (with filter)](https://img.shields.io/github/v/tag/temamagic/launchpad)
+# Launchpad Studio
 
-# Launchpad 
+Granie na padach, pętle, sekwencer, nauka utworów i kolejka utworów na Novation Launchpad.
+Działa jako aplikacja Windows (także przez **ASIO**) oraz w Chrome i Edge.
 
-This is a simple launchpad in browser. It's inspired by [Novation Launchpad Intro](https://intro.novationmusic.com/)
+Projekt wyrósł z [temamagic/launchpad](https://github.com/temamagic/launchpad).
 
-## Features
-- Drag'n'drop samples from your PC on pads
-- Play sounds one at a time or simultaneously
-- Preload samples
-- Something will be here..
+## Uruchomienie
 
-## Disclaimer
-> I *DO NOT KNOW* JS or CSS, that's why there are a lot of "cratches" and "smelling" code. But this is open source, everything is in your hands
+**Aplikacja Windows:** pobierz `Launchpad-Studio-Windows` z ostatniego udanego przebiegu w zakładce *Actions*.
+W środku jest instalator i wersja przenośna. Pliki nie są podpisane, więc Windows może wyświetlić ostrzeżenie.
 
-## How to
-Open https://intro.novationmusic.com and here you go
+**Ze źródeł** (Node.js 22+):
 
-Or, if you want to use it itself:
-1. Download the repo
-2. Add youre own samples to the `samples` folder (read readme in the folder)
-3. ???
-4. PROFIT
+```
+npm install
+npm run dev      # przeglądarka
+npm run app      # aplikacja
+npm run dist     # instalator .exe (na Windowsie)
+```
 
-## Tested on
-- Launchpad Mini MK3
+## Przyciski Launchpada
 
-## TODO
-- [ ] Better UI
-- [ ] Sound loop
-- [ ] Mute buttons?
-- [x] Record mic
-- [ ] Some another features
-- [ ] Refactor code, maybe rewrite it on angular/react/vue etc?
-- [ ] Support for another launchpads(i have only mini mk3, so i can't test it on another launchpads)
+| Górny rząd | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| | Graj/wstrzymaj | Nagraj pętlę | Następny utwór | Stop | Pady | Sekwencer | Klawisze | Mikser |
 
-## Contributing
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
+Prawa kolumna (A–H): strona padów, w sekwencerze kroki (A–D) i wzory (E–H), w klawiszach brzmienie, w mikserze wyciszenie kanału.
 
-### Commit messages
-I prefer to use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), and i will be very happy if you will use it too
+## Utwory
 
+| Format | Co wczytuje |
+|---|---|
+| UniPack `.zip` | paczki do UniPada: dźwięki, światła, strony i autoodtwarzanie |
+| MIDI `.mid` | wybrana ścieżka trafia na pady, reszta gra jako podkład |
+| `.lpad` | projekt zapisany w tym programie (zip z `project.json` i samplami) |
 
-## License
-[GPLv3](https://choosealicense.com/licenses/gpl-3.0/)
+**Słuchaj** odtwarza całość ze światłami. **Ucz się grać** podświetla kolejne pady i czeka, aż je zagrasz.
+Wbudowane utwory to uproszczone aranżacje dzieł z domeny publicznej oraz własne demo.
 
-## Contacts
-- [Telegram](https://t.me/temamagic)
+## ASIO
+
+*Ustawienia → Wyszukaj sterowniki ASIO*, potem wybierz urządzenie. Potrzebny jest sterownik ASIO karty dźwiękowej albo ASIO4ALL.
+Trzaski oznaczają, że trzeba zwiększyć bufor lub zapas.
+
+## Obsługiwane urządzenia
+
+- Launchpad, Launchpad S, Launchpad Mini MK1/MK2: diody czerwone i zielone, inne kolory są przybliżane
+- Launchpad Mini MK3, Launchpad X, Launchpad MK2: pełne kolory (niesprawdzone na sprzęcie)
+
+## Budowa
+
+- `src/engine`: silnik dźwięku bez zależności od przeglądarki. Ten sam kod działa w AudioWorklet i w procesie ASIO (`electron/engine-host.ts`).
+- `src/midi/launchpad.ts`: protokoły urządzeń
+- `src/core`: projekty, import, utwory, pętle, sekwencer
+- `src/ui`: interfejs (Svelte)
+
+Testy: `npm test`, typy: `npm run check`. Licencja: GPLv3.

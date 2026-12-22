@@ -1,3 +1,7 @@
 # basic ignored stuff
 .idea/
 .DS_Store
+node_modules
+dist
+dist-electron
+release
