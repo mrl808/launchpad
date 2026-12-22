@@ -1,15 +1,31 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { t, tn } from '../core/i18n.svelte';
   import { onMount } from 'svelte';
   import { app } from '../core/app.svelte';
   import { FLASH } from '../midi/launchpad';
   import { padKey } from '../core/types';
 
-  const TOP = $derived(['▶', '●', '⏭', '■', t('Pads'), t('Seq.'), t('Keyb.'), t('Mix')]);
+  const TOP = $derived(['', '', '', '', t('Pads'), t('Seq.'), t('Keyb.'), t('Mix')]);
   const TOP_NAMES = $derived([t('Play or pause song'), t('Record loop'), t('Next song'), t('Stop everything'), t('Pad view'), t('Sequencer view'), t('Keys view'), t('Mixer view')]);
+  const TOP_ICONS = ['play', 'rec', 'next', 'stop'] as const;
   let cells: HTMLElement[] = [];
+  /** Tabulator zatrzymuje się na siatce raz, dalej prowadzą strzałki. */
+  let focus = $state(72);
+  function arrow(e: KeyboardEvent, i: number): void {
+    const step = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const to = i + step;
+    if (to < 0 || to > 80 || to === 8 || (Math.abs(step) === 1 && Math.floor(to / 9) !== Math.floor(i / 9))) return;
+    cells[to].focus();
+  }
   let over = $state('');
   const held = new Map<number, number>();
+
+  /** Czarny czy biały napis: próg równego kontrastu według WCAG. */
+  const linear = (x: number) => (x / 255 <= 0.04045 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4);
+  const light = (r: number, g: number, b: number) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) > 0.179;
 
   onMount(() => {
     const last = new Int32Array(81).fill(-1);
@@ -27,7 +43,7 @@
         const n = lum || 1;
         cells[i].style.background = v ? `rgb(${(r / n) * k} ${(g / n) * k} ${(b / n) * k})` : '';
         cells[i].style.boxShadow = lum > 0.6 ? `0 0 18px rgb(${r} ${g} ${b} / 0.55)` : '';
-        cells[i].style.color = v && (0.3 * r + 0.59 * g + 0.11 * b) / n * k > 95 ? '#0b0c0d' : '';
+        cells[i].style.color = v && light((r / n) * k, (g / n) * k, (b / n) * k) ? '#0b0c0d' : v ? '#fff' : '';
       }
       id = requestAnimationFrame(draw);
     };
@@ -48,8 +64,8 @@
     if (c === 8) return side(r);
     if (app.view === 'pads') return tn(app.project.pads[padKey(app.page, r, c)]?.name ?? '');
     if (app.view === 'keys') return tn(app.noteLabel(r, c));
-    if (app.view === 'mixer') return r === 7 ? String(c + 1) : '';
-    return '';
+    if (app.view === 'mixer') return r === 7 ? tn(app.project.channels[c].name) : '';
+    return c === 0 ? tn(app.project.seq.tracks[r].name) : '';
   }
   const padOf = (i: number) => (app.view === 'pads' && i >= 9 && i % 9 < 8 ? padKey(app.page, Math.floor(i / 9) - 1, i % 9) : null);
   const label = (i: number) => (i < 9 ? TOP_NAMES[i] : i % 9 === 8 ? sideName(Math.floor(i / 9) - 1) : `Pad ${Math.floor(i / 9)}, ${(i % 9) + 1}${text(i) ? ': ' + text(i) : ''}`);
@@ -87,20 +103,21 @@
         aria-label={label(i)} title={i < 9 || i % 9 === 8 ? label(i) : undefined}
         draggable={!!k && app.editing && !!app.project.pads[k]}
         onpointerdown={(e) => down(e, i)}
-        onkeydown={(e) => { if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); if (k && app.editing) app.selected = k; else { app.gesture(); app.press(i); } } }}
+        tabindex={focus === i ? 0 : -1} onfocus={() => (focus = i)}
+        onkeydown={(e) => { arrow(e, i); if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); if (k && app.editing) app.selected = k; else { app.gesture(); app.press(i); } } }}
         onkeyup={(e) => { if (e.key === 'Enter') app.release(i); }}
         ondragstart={(e) => { if (k) e.dataTransfer?.setData('text/x-pad', k); }}
         ondragover={(e) => { if (k) { e.preventDefault(); over = k; } }} ondragleave={() => (over = '')} ondrop={(e) => drop(e, i)}
-      ><span>{text(i)}</span></button>
+      >{#if i < 4}<Icon name={TOP_ICONS[i]} />{:else}<span>{text(i)}</span>{/if}</button>
     {/if}
   {/each}
 </div>
 
 <style>
-  .body { display: grid; grid-template: repeat(9, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr)); gap: 1.3%; aspect-ratio: 1; height: 100%; max-width: 100%; margin: auto; padding: 2.4%; background: #0c0d0f; border-radius: 14px; touch-action: none; user-select: none; }
-  .cell { min-height: 0; min-width: 0; padding: 3px; border: 0; border-radius: 5px; background: #2a2d31; color: #c4cad1; overflow: hidden; font-size: 11px; line-height: 1.15; display: grid; place-items: center; text-align: center; }
-  .cell span { max-width: 100%; max-height: 100%; overflow: hidden; overflow-wrap: anywhere; white-space: normal; pointer-events: none; }
-  .round { border-radius: 50%; width: 80%; aspect-ratio: 1; place-self: center; padding: 0; font-weight: 600; font-size: 10.5px; }
+  .body { display: grid; grid-template: repeat(9, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr)); gap: 1.3%; aspect-ratio: 1; height: 100%; max-width: 100%; margin: auto; padding: 2.4%; background: #08090a; border-radius: 16px; font-size: clamp(8px, 1.75cqmin, 13px); touch-action: none; user-select: none; }
+  .cell { min-height: 0; min-width: 0; padding: 3px; border: 0; border-radius: 9%; background: #26292e; color: #c4cad1; overflow: hidden; font-size: inherit; font-weight: 500; transition: none; line-height: 1.15; display: grid; place-items: center; text-align: center; }
+  .cell span { max-width: 100%; max-height: 100%; overflow: hidden; overflow-wrap: break-word; white-space: normal; pointer-events: none; }
+  .round { border-radius: 50%; width: 80%; aspect-ratio: 1; place-self: center; padding: 0; font-weight: 600; font-size: 0.93em; }
   .cell:active { transform: scale(0.96); }
   .sel { outline: 3px solid #fff; outline-offset: 1px; }
   .over { outline: 3px dashed var(--amber); }

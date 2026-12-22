@@ -54,5 +54,6 @@ Trzaski oznaczają, że trzeba zwiększyć bufor lub zapas.
 - `src/midi/launchpad.ts`: protokoły urządzeń
 - `src/core`: projekty, import, utwory, pętle, sekwencer
 - `src/ui`: interfejs (Svelte)
+- `src/core/dict.ts`: tłumaczenia; kluczem jest tekst angielski z `t('…')`. Język wybiera się w ustawieniach, domyślny to angielski
 
 Testy: `npm test`, typy: `npm run check`. Licencja: GPLv3.

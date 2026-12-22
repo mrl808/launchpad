@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { t, tn } from '../core/i18n.svelte';
   import { app } from '../core/app.svelte';
   import { INSTRUMENTS } from '../engine/protocol';
@@ -40,12 +41,13 @@
 </script>
 
 {#if !key}
+  <h2>{t('Pad')}</h2>
   <p class="muted">{t('Press a pad to see its settings. You can drop a sound file on an empty pad.')}</p>
 {:else}
-  <p class="muted">{where}</p>
-  <div class="row">
-    <button onclick={() => file.click()}>{t('Load file')}</button>
-    <button class="rec" class:on={mic} onclick={record}>{mic ? t('Finish') : t('Record microphone')}</button>
+  <div class="row top"><h2 class="grow cut">{(pad && tn(pad.name)) || t('Pad')}</h2><span class="muted">{where}</span></div>
+  <div class="row two">
+    <button onclick={() => file.click()}><Icon name="load" />{t('Load file')}</button>
+    <button class="rec" class:on={mic} onclick={record}><Icon name={mic ? 'stop' : 'mic'} />{mic ? t('Finish') : t('Microphone')}</button>
     <input bind:this={file} type="file" hidden multiple accept="audio/*" onchange={(e) => { void app.dropFiles(key, [...(e.currentTarget.files ?? [])]); e.currentTarget.value = ''; }} />
   </div>
   <label class="field"><span>{t('Sound')}</span>
@@ -62,23 +64,31 @@
       <Wave data={wave.l} start={pad.start} end={pad.end} onchange={(start, end, f) => set({ start, end }, f)} />
     {/if}
     <label class="field"><span>{t('Name')}</span><input type="text" value={tn(pad.name)} onchange={(e) => set({ name: e.currentTarget.value })} /></label>
-    <div class="field"><span>{t('Color')}</span><input type="color" aria-label={t('Pad color')} value={pad.color} onchange={(e) => set({ color: e.currentTarget.value })} style="width:40px" /></div>
+    <div class="field"><span>{t('Color')}</span><input type="color" aria-label={t('Pad color')} value={pad.color} onchange={(e) => set({ color: e.currentTarget.value })} /></div>
     <label class="field"><span>{t('Mode')}</span><select value={pad.mode} onchange={(e) => set({ mode: e.currentTarget.value as PadMode })}><option value="oneshot">{t('Once to the end')}</option><option value="hold">{t('While held')}</option><option value="loop">{t('Loop (on/off)')}</option></select></label>
     <label class="field"><span>{t('Start')}</span><select value={pad.quant} onchange={(e) => set({ quant: +e.currentTarget.value })}><option value={0}>{t('Immediately')}</option><option value={0.25}>{t('On the 1/16')}</option><option value={1}>{t('On the beat')}</option><option value={4}>{t('On the next bar')}</option></select></label>
+    <hr />
     <Slider label={t('Volume')} value={pad.volume} max={1.5} oninput={(volume, f) => set({ volume }, f)} />
-    <Slider label={t('Pitch')} value={pad.pitch} min={-24} max={24} step={1} show={(pad.pitch > 0 ? '+' : '') + pad.pitch} oninput={(pitch, f) => set({ pitch }, f)} />
-    <Slider label={t('Pan')} value={pad.pan} min={-1} max={1} step={0.05} show={pad.pan === 0 ? t('center') : (pad.pan < 0 ? t('L') : t('R')) + Math.round(Math.abs(pad.pan) * 100)} oninput={(pan, f) => set({ pan }, f)} />
+    <Slider label={t('Pitch')} value={pad.pitch} min={-24} max={24} step={1} center show={(pad.pitch > 0 ? '+' : '') + pad.pitch} oninput={(pitch, f) => set({ pitch }, f)} />
+    <Slider label={t('Pan')} value={pad.pan} min={-1} max={1} step={0.05} center show={pad.pan === 0 ? t('center') : (pad.pan < 0 ? t('L') : t('R')) + Math.round(Math.abs(pad.pan) * 100)} oninput={(pan, f) => set({ pan }, f)} />
     {#if snd?.kind === 'sample'}
       <Slider label={t('Fade in')} value={pad.attack} max={2} show={pad.attack.toFixed(2) + ' s'} oninput={(attack, f) => set({ attack }, f)} />
       <Slider label={t('Fade out')} value={pad.release} min={0.005} max={3} show={pad.release.toFixed(2) + ' s'} oninput={(release, f) => set({ release }, f)} />
-      <label class="row"><input type="checkbox" checked={pad.reverse} onchange={(e) => set({ reverse: e.currentTarget.checked })} /> {t('Play backwards')}</label>
+      <label class="row"><input type="checkbox" role="switch" checked={pad.reverse} onchange={(e) => set({ reverse: e.currentTarget.checked })} /> {t('Play backwards')}</label>
     {/if}
     <label class="field"><span>{t('Channel')}</span><select value={pad.channel} onchange={(e) => set({ channel: +e.currentTarget.value })}>{#each app.project.channels as c, i}<option value={i}>{i + 1}. {tn(c.name)}</option>{/each}</select></label>
     <label class="field" title={t('A pad silences other pads in the same group')}><span>{t('Choke group')}</span><select value={pad.choke} onchange={(e) => set({ choke: +e.currentTarget.value })}><option value={0}>{t('None')}</option>{#each Array(8) as _, i}<option value={i + 1}>{i + 1}</option>{/each}</select></label>
   {/if}
-  <div class="row">
+  <div class="row two divided">
     <button disabled={!pad} onclick={() => { clip = $state.snapshot(pad) as Pad; app.say(t('Pad copied')); }}>{t('Copy')}</button>
     <button disabled={!clip} onclick={() => set({ ...newPad(), ...structuredClone(clip!) })}>{t('Paste')}</button>
     <button disabled={!pad} onclick={() => app.clearPad(key)}>{t('Clear')}</button>
   </div>
 {/if}
+
+<style>
+  hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
+  .two > button { flex: 1 1 auto; }
+  .top { flex-wrap: nowrap; align-items: baseline; }
+  .top span { font-size: 12px; }
+</style>

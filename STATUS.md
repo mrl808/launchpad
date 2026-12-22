@@ -1,12 +1,13 @@
 # Status projektu (22.12.2026)
 
-Całość jest na `master`, razem z poprawkami zgodności UniPack.
+Na `master` jest wersja 0.9.0. Języki i nowy interfejs są na gałęzi `claude/nice-goodall-dnajn1` i czekają na scalenie.
 Opis funkcji i budowy kodu: `README.md`.
 
 ## Ustalenia z użytkownikiem
 
 - Sprzęt: „chyba” Launchpad Mini MK2 (diody czerwono-zielone), do potwierdzenia.
-- System: Windows, dźwięk przez ASIO. Interfejs i rozmowa po polsku.
+- System: Windows, dźwięk przez ASIO. Rozmowa po polsku.
+- Interfejs: domyślnie angielski, do wyboru polski, niemiecki, francuski i japoński. Kluczami tłumaczeń są teksty angielskie.
 - Najpierw wersja testowa 0.9.0 w Releases, 1.0.0 po teście na sprzęcie (repozytorium jest publiczne).
 
 ## Zrobione
@@ -14,13 +15,15 @@ Opis funkcji i budowy kodu: `README.md`.
 - Przepisanie na TypeScript, Svelte i Electron, z własnym silnikiem dźwięku.
 - Pady, pętle, sekwencer, klawisze, mikser, efekty, edytor padów, nagrywanie (utwór, mikrofon, WAV).
 - Import UniPack, MIDI i `.lpad`, 9 wbudowanych utworów, tryb nauki, kolejka.
+- Pięć języków (`src/core/i18n.svelte.ts`, `src/core/dict.ts`); `tests/i18n.test.ts` pilnuje, żeby żaden tekst nie został bez tłumaczenia.
+- Nowy interfejs: zakładki widoków, odtwarzacz na dole, ukrywana lista utworów, ikony, strzałki na siatce, na telefonie dolne menu.
 - Wyjście ASIO/WASAPI w osobnym procesie.
 - GitHub Actions buduje pliki `.exe`. Udany przebieg z commita `208f8d2`:
   https://github.com/mrl808/launchpad/actions/runs/51008957341 (artefakt wygasa 22.03.2027).
 
 ## Do zrobienia
 
-1. **Wydanie testowe 0.9.0** (pre-release). Tag `v0.9.0` z `master`, pliki `Setup` i `Portable` z najnowszego udanego przebiegu Actions na `master`.
+1. **Wydanie testowe 0.9.0** (pre-release), najlepiej po scaleniu języków i nowego interfejsu. Tag `v0.9.0` z `master`, pliki `Setup` i `Portable` z najnowszego udanego przebiegu Actions na `master`.
    Publikuje użytkownik ręcznie: https://github.com/mrl808/launchpad/releases/new?tag=v0.9.0
    Sesje w chmurze dostają 403 przy tworzeniu wydań, a sieć blokuje pobranie artefaktu (`productionresultssa7.blob.core.windows.net`).
    Wersja 1.0.0 dopiero po udanych testach z punktów 2 i 3.
@@ -44,6 +47,7 @@ Import i odtwarzanie porównano z kodem `kimjisub/unipad-android` i jego zestawe
 
 ## Znane ograniczenia
 
+- Tłumaczeń na niemiecki, francuski i japoński nie sprawdził nikt, kto mówi w tych językach na co dzień.
 - Brak nagrywania z wejścia ASIO: mikrofon idzie przez zwykłe wejście systemu.
 - UniPack: pomijane są światła logo oraz okrągłe przyciski z dołu i lewej strony, a siatka jest ograniczona do 8×8.
 - Launchpad Mini MK3, X i MK2 (duży) są zaprogramowane z pamięci protokołu i niesprawdzone. Launchpad Pro nie jest obsługiwany.
@@ -63,5 +67,5 @@ npm run build:electron         # potrzebne przed testami poniżej
 node tests/e2e/asio-host.cjs   # proces ASIO z atrapą sterownika
 npx vite preview --port 4173   # w osobnym terminalu, potem:
 node tests/e2e/app.cjs         # cały scenariusz z udawanym Launchpadem (wymaga playwright)
-node tests/e2e/take.cjs        # nagranie i odtworzenie utworu
+node tests/e2e/take.cjs        # nagranie i odtworzenie utworu, klawiatura, zmiana języka
 ```

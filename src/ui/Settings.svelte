@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { LANGS, lang, setLang, t, type Lang } from '../core/i18n.svelte';
   import { app } from '../core/app.svelte';
   let { dialog = $bindable() }: { dialog?: HTMLDialogElement } = $props();
@@ -7,12 +8,18 @@
   const NAMES = { asio: 'ASIO', wasapi: 'Windows (WASAPI)', web: '' };
   function pick(v: string): void { const [api, ...n] = v.split('|'); void app.setOutput(api as 'web' | 'asio' | 'wasapi', n.join('|')); }
   function tune(p: { frames?: number; queue?: number }): void { Object.assign(app.settings.output, p); app.saveSettings(); void app.setOutput(o.api, o.name); }
+  /** Sterują nimi położenia klawiszy, więc podpisy zależą od typowego układu dla języka. */
+  const ROWS = { en: ['1–8', 'Q–I', 'A–K', 'Z–,'], pl: ['1–8', 'Q–I', 'A–K', 'Z–,'], ja: ['1–8', 'Q–I', 'A–K', 'Z–,'], de: ['1–8', 'Q–I', 'A–K', 'Y–,'], fr: ['1–8', 'A–I', 'Q–K', 'W–;'] };
+  const keys = $derived<[string[], string][]>([
+    [[t('Space')], t('Play or pause song')], [['Enter'], t('Record loop')], [['Esc'], t('Stop everything')],
+    [['Ctrl', 'Z'], t('Undo')], [['Ctrl', 'Y'], t('Redo')], [ROWS[lang()], t('Bottom four pad rows')], [['←', '↑', '↓', '→'], t('Move around the grid')],
+  ]);
 </script>
-<dialog bind:this={dialog} onclick={(e) => { if (e.target === dialog) dialog?.close(); }}>
+<dialog aria-labelledby="settings-title" bind:this={dialog} onclick={(e) => { if (e.target === dialog) dialog?.close(); }}>
   <div class="stack">
-    <div class="row"><h2 class="grow">{t('Settings')}</h2><button class="quiet" aria-label={t('Close')} onclick={() => dialog?.close()}>×</button></div>
+    <div class="row"><h2 id="settings-title" class="grow">{t('Settings')}</h2><button class="quiet icon" aria-label={t('Close')} title={t('Close')} onclick={() => dialog?.close()}><Icon name="close" /></button></div>
     <label class="field"><span>{t('Language')}</span><select aria-label="Language" value={lang()} onchange={(e) => setLang(e.currentTarget.value as Lang)}>{#each Object.entries(LANGS) as [id, name]}<option value={id} lang={id}>{name}</option>{/each}</select></label>
-    <h3>{t('Sound')}</h3>
+    <h3 class="divided">{t('Sound')}</h3>
     {#if app.engine.hasNative}
       <label class="field"><span>{t('Output')}</span><select value={o.api === 'web' ? 'web|' : `${o.api}|${o.name}`} onchange={(e) => pick(e.currentTarget.value)}>
         <option value="web|">{t('System default output')}</option>
@@ -26,13 +33,18 @@
       {/if}
     {:else}<p class="muted">{t('The browser uses the system output. ASIO works only in the Windows app.')}</p>{/if}
     <p class="muted">{app.audioInfo}</p>
-    <h3>Launchpad</h3>
+    <h3 class="divided">Launchpad</h3>
     <p>{t(app.midiStatus)}</p>
     <label class="field"><span>{t('Lights')}</span><select bind:value={app.settings.effect} onchange={() => app.saveSettings()}><option value="ripple">{t('Ripple on press')}</option><option value="cross">{t('Cross on press')}</option><option value="none">{t('No effects')}</option></select></label>
     <label class="field"><span>{t('Send MIDI to')}</span><select value={app.settings.midiOut} onchange={(e) => app.setMidiOut(e.currentTarget.value)}><option value="">{t('Nowhere')}</option>{#each app.outputs as p}<option value={p.id}>{p.name}</option>{/each}</select></label>
     <p class="muted">{t('Use this to control another program, for example through a loopMIDI virtual port.')}</p>
-    <h3>{t('Keyboard')}</h3>
-    <p class="muted">{t('Space: play or pause. Enter: record loop. Esc: stop everything. Ctrl+Z: undo. Bottom four pad rows: keys 1–8, Q–I, A–K and Z–comma.')}</p>
+    <h3 class="divided">{t('Keyboard')}</h3>
+    <dl>{#each keys as [k, what]}<dt>{#each k as x}<kbd>{x}</kbd>{/each}</dt><dd>{what}</dd>{/each}</dl>
   </div>
 </dialog>
-<style>dialog { width: min(480px, 92vw); max-height: 88vh; overflow: auto; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 20px; } dialog::backdrop { background: rgb(0 0 0 / 0.6); }</style>
+<style>
+  .field { grid-template-columns: 150px minmax(0, 1fr) 0; column-gap: 10px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; align-items: center; }
+  dt { display: flex; gap: 4px; } dd { margin: 0; color: var(--muted); }
+  kbd { font: inherit; font-size: 12px; background: var(--raised); border: 1px solid var(--edge); border-radius: 5px; padding: 1px 7px; }
+  dialog { width: min(520px, 94vw); max-height: 88vh; overflow: auto; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.5); } dialog::backdrop { background: rgb(0 0 0 / 0.6); }</style>
